@@ -1,0 +1,8 @@
+{"name": "ja-short-question", "description": "短い質問を日本語で打って送る", "ops": [
+  {"pause": 1.0},
+  {"paste": "handler_7は"},
+  {"pause": 1.0},
+  {"paste": "何を"},
+  {"pause": 1.0},
+  {"paste": "返しますか？"},
+  {"pause": 0.5}]}

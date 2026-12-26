@@ -1,0 +1,12 @@
+{"name": "ja-paste-then-ask", "description": "コードを貼ってから質問を打つ", "ops": [
+  {"paste_code": 80},
+  {"pause": 2.0},
+  {"pause": 1.0},
+  {"paste": "この中で"},
+  {"pause": 1.0},
+  {"paste": "掛ける数が"},
+  {"pause": 1.0},
+  {"paste": "一番大きい関数は"},
+  {"pause": 1.0},
+  {"paste": "どれですか？"},
+  {"pause": 0.5}]}

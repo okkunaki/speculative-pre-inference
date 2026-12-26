@@ -1,0 +1,11 @@
+{"name": "ja-edit-before-send", "description": "送信直前に言葉を直す", "ops": [
+  {"paste_code": 80},
+  {"pause": 1.0},
+  {"paste": "handler_12が"},
+  {"pause": 1.0},
+  {"paste": "何をするか"},
+  {"pause": 1.0},
+  {"paste": "説明してください"},
+  {"pause": 1.0},
+  {"replace": ["handler_12", "handler_21"]},
+  {"pause": 0.2}]}

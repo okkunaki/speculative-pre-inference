@@ -1,0 +1,4 @@
+{"name": "ja-paste-and-send", "description": "貼ってすぐ送る", "ops": [
+  {"paste": "このコードをレビューしてください。\n\n"},
+  {"paste_code": 80},
+  {"pause": 1.0}]}

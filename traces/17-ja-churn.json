@@ -1,0 +1,15 @@
+{"name": "ja-churn", "description": "質問を何度も書き直す（中断が多い）", "ops": [
+  {"paste_code": 40},
+  {"pause": 1.0},
+  {"paste": "一つ目："},
+  {"pause": 1.0},
+  {"paste": "名前を"},
+  {"pause": 1.0},
+  {"paste": "列挙して"},
+  {"pause": 0.6},
+  {"replace": ["一つ目", "二つ目"]},
+  {"pause": 0.6},
+  {"replace": ["二つ目", "三つ目"]},
+  {"pause": 0.6},
+  {"replace": ["三つ目：名前を列挙して", "関数の数を数えて"]},
+  {"pause": 0.6}]}

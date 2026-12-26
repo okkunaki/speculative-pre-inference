@@ -74,7 +74,9 @@ def _seconds(ms: float) -> str:
 
 
 def _trace(name: str) -> str:
-    return escape(_TRACES.get(name, name))
+    base = name.removeprefix("ja-")
+    suffix = "（日本語入力）" if base != name else ""
+    return escape(_TRACES.get(base, base) + suffix)
 
 
 def _line(chart: str, css: str, series: str, share: float, label: str, title: str = "") -> str:

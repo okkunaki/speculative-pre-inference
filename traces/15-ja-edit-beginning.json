@@ -1,0 +1,6 @@
+{"name": "ja-edit-beginning", "description": "コードの上の指示を書き換える", "ops": [
+  {"paste": "このコードを要約してください。\n\n"},
+  {"paste_code": 80},
+  {"pause": 8.0},
+  {"replace": ["要約して", "調べてバグを指摘して"]},
+  {"pause": 1.0}]}
