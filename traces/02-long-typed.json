@@ -1,0 +1,5 @@
+{"name": "long-typed", "description": "Type a long request with thinking pauses", "ops": [
+  {"type": "I want to refactor the handlers in this file. "}, {"pause": 1.5},
+  {"type": "Most of them differ only in the multiplier and retries. "}, {"pause": 1.5},
+  {"type": "Please propose a single generic function and show how handler_3 maps to it."},
+  {"pause": 0.8}]}

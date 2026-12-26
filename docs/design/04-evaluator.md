@@ -58,3 +58,7 @@ llama.cpp は通常方式でも履歴のキャッシュを再利用する。改�
 
 - `LlamaServerBackend.processed_total()`：`/metrics` の `llamacpp:prompt_tokens_total`。サーバーは `--metrics` で起動する。
 - `Session.render_head()` を公開する。
+
+## CLI
+
+`uv run spi-bench` で全条件を実行し、`results/` に生データ（JSON）とレポート（Markdown）を出力する。CLI の組み立て部分には単体テストを置かず、実行して確認する。

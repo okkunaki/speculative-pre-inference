@@ -1,0 +1,3 @@
+{"name": "paste-then-ask", "description": "Paste code, then type the question", "ops": [
+  {"paste_code": 80}, {"pause": 2.0},
+  {"type": "Which of these functions has the largest multiplier?"}, {"pause": 0.5}]}

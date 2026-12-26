@@ -1,0 +1,5 @@
+{"name": "churn", "description": "Rewrite the question repeatedly (many cancellations)", "ops": [
+  {"paste_code": 40}, {"type": "Alpha: list the names"}, {"pause": 0.6},
+  {"replace": ["Alpha", "Bravo"]}, {"pause": 0.6},
+  {"replace": ["Bravo", "Delta"]}, {"pause": 0.6},
+  {"replace": ["Delta: list the names", "Count the functions"]}, {"pause": 0.6}]}

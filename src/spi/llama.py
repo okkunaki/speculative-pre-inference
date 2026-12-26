@@ -35,6 +35,16 @@ class LlamaServerBackend:
         response.raise_for_status()
         return response.json()["data"][0]["id"]
 
+    async def processed_total(self) -> int:
+        """Prompt tokens evaluated since startup, including cancelled requests."""
+        response = await self._client.get("/metrics")
+        response.raise_for_status()
+        for line in response.text.splitlines():
+            name, _, value = line.partition(" ")
+            if name == "llamacpp:prompt_tokens_total":
+                return int(float(value))
+        raise RuntimeError("llama-server must be started with --metrics")
+
     async def render(self, messages: list[Message]) -> str:
         response = await self._client.post("/apply-template", json={"messages": messages})
         response.raise_for_status()

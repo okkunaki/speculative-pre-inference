@@ -131,7 +131,7 @@ class Session:
 
     async def _prefill(self, text: str) -> None:
         try:
-            stats = await self.backend.prefill(await self._render_head() + text)
+            stats = await self.backend.prefill(await self.render_head() + text)
         except Exception:
             # A failed speculation must never break the normal path.
             log.warning("speculative prefill failed", exc_info=True)
@@ -140,7 +140,7 @@ class Session:
         self.metrics.completed += 1
         self.metrics.speculative_tokens += stats.processed_tokens
 
-    async def _render_head(self) -> str:
+    async def render_head(self) -> str:
         """The prompt up to where the user's text goes."""
         if self._head is None:
             rendered = await self.backend.render(self._messages(_SENTINEL))

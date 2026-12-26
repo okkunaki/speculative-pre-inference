@@ -1,0 +1,4 @@
+{"name": "edit-before-send", "description": "Fix the last words right before sending", "ops": [
+  {"paste_code": 80}, {"pause": 1.0},
+  {"type": "Explain what handler_12 does"}, {"pause": 1.0},
+  {"replace": ["handler_12", "handler_21"]}, {"pause": 0.2}]}

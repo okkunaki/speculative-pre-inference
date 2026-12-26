@@ -66,18 +66,18 @@ async def test_b04_suite_covers_all_conditions():
 
 
 def result(mode, rep, **kw):
-    base = dict(
-        trace="t",
-        context="warm",
-        mode=mode,
-        rep=rep,
-        ttft_ms=1000,
-        e2e_ms=2000,
-        cached_tokens=0,
-        processed_tokens=500,
-        total_processed=500,
-        answer="a",
-    )
+    base = {
+        "trace": "t",
+        "context": "warm",
+        "mode": mode,
+        "rep": rep,
+        "ttft_ms": 1000,
+        "e2e_ms": 2000,
+        "cached_tokens": 0,
+        "processed_tokens": 500,
+        "total_processed": 500,
+        "answer": "a",
+    }
     return Result(**(base | kw))
 
 

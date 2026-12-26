@@ -1,0 +1,3 @@
+{"name": "edit-beginning", "description": "Change the instruction above pasted code", "ops": [
+  {"paste": "Summarize this code.\n\n"}, {"paste_code": 80}, {"pause": 8.0},
+  {"replace": ["Summarize", "Find bugs in"]}, {"pause": 1.0}]}

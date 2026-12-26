@@ -1,0 +1,2 @@
+{"name": "paste-and-send", "description": "Send almost immediately after pasting", "ops": [
+  {"paste": "Review this:\n\n"}, {"paste_code": 80}, {"pause": 1.0}]}

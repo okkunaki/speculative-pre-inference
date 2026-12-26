@@ -1,0 +1,2 @@
+{"name": "short-question", "description": "Type a short question and send it", "ops": [
+  {"type": "What does handler_7 return?"}, {"pause": 0.5}]}
