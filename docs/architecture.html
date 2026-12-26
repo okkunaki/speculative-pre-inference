@@ -146,7 +146,7 @@
   <path class="edge" d="M150 92H460" marker-end="url(#a)"/>
   <text x="165" y="85">open()</text>
   <path class="edge" d="M460 112H800" marker-end="url(#a)"/>
-  <text x="475" y="105">head（履歴部分）を描画して prefill</text>
+  <text x="475" y="105">会話履歴の部分を組み立てて先読み</text>
 
   <path class="edge" d="M150 162H460" marker-end="url(#a)"/>
   <text x="165" y="155">on_input(全文)　すぐ戻る</text>
@@ -169,7 +169,7 @@
   <text x="165" y="433">submit(確定した全文)</text>
   <text class="sub" x="475" y="460">実行中が接頭辞なら完了を待つ。分岐なら中断</text>
   <path class="edge" d="M460 495H800" marker-end="url(#a)"/>
-  <text x="475" y="488">実際の入力を描画（/apply-template）</text>
+  <text x="475" y="488">確定した入力で全文を組み立て（/apply-template）</text>
   <path class="edge" d="M460 535H800" marker-end="url(#a)"/>
   <text x="475" y="528">generate：一致する接頭辞は KV キャッシュを再利用</text>
   <path class="edge dashed" d="M800 585H460" marker-end="url(#a)"/>
@@ -178,7 +178,7 @@
   <text x="165" y="613">Chunk（最後に Stats）</text>
 </svg>
 </div>
-<p>送信前に呼ぶのは描画と prefill だけで、回答は生成しない。先行処理が失敗しても、確定時は同じ経路で回答する。</p>
+<p>送信前は、書きかけの入力をモデルに読み込ませておくだけで、回答は作らない。先読みに失敗しても、送信後はいつもどおりの手順で回答する（速くならないだけ）。</p>
 
 <h2>3. 仕様書の構成要素との対応</h2>
 <div class="table">
