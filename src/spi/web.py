@@ -19,6 +19,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from .backend import Backend, Message, Stats
 from .llama import LlamaServerBackend
+from .recorder import Recorder
 from .session import Config, Session
 
 log = logging.getLogger(__name__)
@@ -32,7 +33,15 @@ _DEFAULT_PROMPT = "You are a coding assistant."
 class _Chat:
     """One connection: a conversation made of one Session per turn."""
 
-    def __init__(self, socket: WebSocket, backend: Backend, config: Config, system_prompt: str):
+    def __init__(
+        self,
+        socket: WebSocket,
+        backend: Backend,
+        config: Config,
+        system_prompt: str,
+        recorder: Recorder | None,
+    ):
+        self.recorder = recorder
         self.socket = socket
         self.backend = backend
         self.config = config
@@ -66,11 +75,13 @@ class _Chat:
             message = json.loads(raw)
             match message:
                 case {"type": "input", "text": str(text)}:
+                    self._record("input", text)
                     if self.busy:
                         self.typed_while_busy = text
                     else:
                         self.session.on_input(text)
                 case {"type": "submit", "text": str(text)} if not self.busy:
+                    self._record("submit", text)
                     self.busy = True
                     self.answering = asyncio.create_task(self._answer(text))
                 case {"type": "mode", "speculate": bool(speculate)} if not self.busy:
@@ -83,6 +94,13 @@ class _Chat:
                     await self._error("不明なメッセージです")
         except json.JSONDecodeError:
             await self._error("JSON ではありません")
+
+    def _record(self, action: str, text: str) -> None:
+        if self.recorder:
+            try:
+                getattr(self.recorder, action)(text)
+            except OSError:
+                log.warning("could not record input", exc_info=True)
 
     async def _answer(self, text: str) -> None:
         session = self.session
@@ -146,7 +164,8 @@ def create_app(
             await socket.close(code=1008)
             return
         await socket.accept()
-        await _Chat(socket, backend, config or Config(), system_prompt).run()
+        recorder = Recorder(record_dir) if record_dir else None
+        await _Chat(socket, backend, config or Config(), system_prompt, recorder).run()
 
     return Starlette(routes=[Route("/", index), WebSocketRoute("/ws", chat)])
 
@@ -156,9 +175,12 @@ def main() -> None:
     parser.add_argument("--url", default="http://127.0.0.1:8089", help="llama-server URL")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--context-file", type=Path, help="text added to the system prompt")
+    parser.add_argument("--record", type=Path, help="save typed input as traces, e.g. recordings")
     args = parser.parse_args()
     prompt = _DEFAULT_PROMPT
     if args.context_file:
         prompt += "\n\n" + args.context_file.read_text()
-    app = create_app(LlamaServerBackend(args.url), system_prompt=prompt)
+    if args.record:
+        print(f"typed input is being recorded in {args.record}/")
+    app = create_app(LlamaServerBackend(args.url), system_prompt=prompt, record_dir=args.record)
     uvicorn.run(app, host="127.0.0.1", port=args.port)
