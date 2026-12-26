@@ -10,8 +10,8 @@ from pathlib import Path
 from .bench import Result, summarize
 
 _CONTEXTS = {
-    "warm": "warm：会話履歴は読み込み済み（2 ターン目以降）",
-    "cold": "cold：会話履歴は未読み込み（最初のターン）",
+    "warm": "warm：事前の文脈（参照コード）は読み込み済み（2 ターン目以降を想定）",
+    "cold": "cold：事前の文脈は未読み込み（最初のターンを想定）",
 }
 _TRACES = {
     "short-question": "短い質問を打つ",
@@ -24,6 +24,8 @@ _TRACES = {
 }
 _MODES = {"baseline": "通常方式", "speculative": "先行処理"}
 _GLOSSARY = {
+    "warm / cold": "送信前の入力を打ち始める時点で、事前の文脈が KV キャッシュにある / ない。",
+    "事前の文脈": "システムプロンプトとして与えた合成コード。過去の質問と回答は含まない。",
     "TTFT": "送信してから回答の最初の文字が出るまでの時間。主指標。",
     "E2E": "送信してから回答が終わるまでの時間。",
     "p50 / p95": "中央値と、遅い側の値。反復が少ないと p95 はほぼ最も遅い回の値になる。",
@@ -122,7 +124,7 @@ def _extra_chart(rows: list[dict]) -> str:
 
 def _table(rows: list[dict]) -> str:
     headers = [
-        "履歴",
+        "文脈",
         "トレース",
         "TTFT p50（通常 → 先行）",
         "TTFT p95（通常 → 先行）",
