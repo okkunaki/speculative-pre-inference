@@ -155,8 +155,11 @@ def html_report(rows: list[dict], meta: dict, notes: list[str]) -> str:
         "<h1>ベンチマーク結果</h1>",
         f'<ul class="sub">{conditions}</ul>',
     ]
-    if notes:
-        body.append("<h2>考察</h2>" + "".join(f"<p>{escape(n)}</p>" for n in notes))
+    if notes and not notes[0].startswith("## "):
+        body.append("<h2>考察</h2>")
+    for note in notes:
+        tag, text = ("h2", note[3:]) if note.startswith("## ") else ("p", note)
+        body.append(f"<{tag}>{escape(text)}</{tag}>")
     glossary = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in _GLOSSARY.items())
     body += [
         "<h2>回答が出始めるまでの時間（TTFT p50）</h2>",
