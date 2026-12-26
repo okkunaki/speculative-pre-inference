@@ -1,3 +1,4 @@
+import asyncio
 import time
 
 import pytest
@@ -5,15 +6,17 @@ from fakes import FakeBackend
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
+from spi.backend import Chunk
 from spi.session import Config
+from spi.trace import load
 from spi.web import create_app
 
 HEAD = "<system>sys<user>"
 
 
-def make(backend=None):
+def make(backend=None, record_dir=None):
     backend = backend or FakeBackend()
-    app = create_app(backend, Config(debounce_s=0.02), system_prompt="sys")
+    app = create_app(backend, Config(debounce_s=0.02), system_prompt="sys", record_dir=record_dir)
     return backend, TestClient(app)
 
 
@@ -105,3 +108,44 @@ def test_w08_bad_message(payload):
         ws.send_text(payload)
         assert ws.receive_json()["type"] == "error"
         assert ask(ws, "still works")[0] == "ok"
+
+
+def turn(ws, text):
+    ws.send_json({"type": "input", "text": text})
+    ask(ws, text)
+
+
+def test_w09_no_recording_by_default(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    _, client = make()
+    with client, client.websocket_connect("/ws") as ws:
+        turn(ws, "secret")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_w10_records_each_turn(tmp_path):
+    _, client = make(record_dir=tmp_path)
+    with client, client.websocket_connect("/ws") as ws:
+        turn(ws, "first")
+        turn(ws, "second")
+    assert sorted(load(p).final_text for p in tmp_path.glob("*.json")) == ["first", "second"]
+
+
+def test_w11_typing_while_answering(tmp_path):
+    class Slow(FakeBackend):
+        async def generate(self, prompt, max_tokens):
+            await asyncio.sleep(0.3)
+            yield Chunk("ok")
+
+    _, client = make(Slow(), record_dir=tmp_path)
+    with client, client.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "submit", "text": "first"})
+        ws.send_json({"type": "input", "text": "typed early"})
+        ws.send_json({"type": "submit", "text": "rejected"})
+        while ws.receive_json()["type"] != "done":
+            pass
+        assert len(list(tmp_path.glob("*.json"))) == 1
+        ask(ws, "typed early")
+    traces = [load(p) for p in sorted(tmp_path.glob("*.json"))]
+    assert [t.final_text for t in traces] == ["first", "typed early"]
+    assert [e.text for e in traces[1].events] == ["typed early"]

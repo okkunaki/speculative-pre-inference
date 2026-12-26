@@ -131,7 +131,10 @@ class _Chat:
 
 
 def create_app(
-    backend: Backend, config: Config | None = None, system_prompt: str = _DEFAULT_PROMPT
+    backend: Backend,
+    config: Config | None = None,
+    system_prompt: str = _DEFAULT_PROMPT,
+    record_dir: Path | None = None,
 ) -> Starlette:
     async def index(_request):
         return FileResponse(_INDEX)
