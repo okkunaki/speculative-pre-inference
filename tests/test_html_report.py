@@ -116,3 +116,9 @@ def test_h10_note_headings():
 def test_h11_nested_condition():
     text = html_report(two_contexts(), {"settings": {"a": 1, "b": True}}, [])
     assert "settings: a=1、b=True" in text
+
+
+def test_h12_context_wording():
+    text = html_report(two_contexts(), {}, [])
+    assert "事前の文脈" in text
+    assert "会話履歴は" not in text
