@@ -149,8 +149,16 @@ def _table(rows: list[dict]) -> str:
     return f'<div class="card scroll"><table>{"".join(lines)}</table></div>'
 
 
+def _condition(value: object) -> str:
+    if isinstance(value, dict):
+        return "、".join(f"{k}={v}" for k, v in value.items())
+    return str(value)
+
+
 def html_report(rows: list[dict], meta: dict, notes: list[str]) -> str:
-    conditions = "".join(f"<li>{escape(str(k))}: {escape(str(v))}</li>" for k, v in meta.items())
+    conditions = "".join(
+        f"<li>{escape(str(k))}: {escape(_condition(v))}</li>" for k, v in meta.items()
+    )
     body = [
         "<h1>ベンチマーク結果</h1>",
         f'<ul class="sub">{conditions}</ul>',
