@@ -5,7 +5,7 @@
 - 実施日時: 2026-12-26 21:17
 - モデル: Qwen/Qwen3-8B-GGUF:Q4_K_M
 - 反復回数: 5
-- 会話履歴の関数の数: 100
+- 事前の文脈の関数の数: 100
 - 最大生成トークン数: 32
 - 先行処理の設定: {'enabled': True, 'debounce_s': 0.3, 'growth_chars': 400, 'holdback': 8, 'max_speculative_tokens': 200000}
 - 注記: edit-before-send はトレース修正後、2026-12-26 22:07 に測り直した値
