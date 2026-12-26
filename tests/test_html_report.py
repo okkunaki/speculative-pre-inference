@@ -105,3 +105,9 @@ def test_h08_render_file(tmp_path):
 def test_h09_japanese_trace_label():
     text = html_report(rows(results(trace="ja-paste-then-ask")), {}, [])
     assert "コードを貼って質問する（日本語入力）" in text
+
+
+def test_h10_note_headings():
+    text = html_report(two_contexts(), {}, ["## Why", "because", "## Then"])
+    assert "<h2>Why</h2><p>because</p><h2>Then</h2>" in text
+    assert "<h2>考察</h2>" not in text
