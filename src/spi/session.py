@@ -144,7 +144,10 @@ class Session:
         """The prompt up to where the user's text goes."""
         if self._head is None:
             rendered = await self.backend.render(self._messages(_SENTINEL))
-            self._head = rendered.partition(_SENTINEL)[0]
+            head, found, _ = rendered.partition(_SENTINEL)
+            if not found:
+                raise ValueError("chat template does not keep the user content verbatim")
+            self._head = head
         return self._head
 
     async def _cancel_all(self) -> None:
