@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 import logging
+from contextlib import aclosing
 from dataclasses import asdict, replace
 from pathlib import Path
 from urllib.parse import urlparse
@@ -91,12 +92,13 @@ class _Chat:
         parts: list[str] = []
         stats = Stats()
         try:
-            async for chunk in session.submit(text, _MAX_TOKENS):
-                if chunk.text:
-                    first = first or loop.time()
-                    parts.append(chunk.text)
-                    await self.socket.send_json({"type": "token", "text": chunk.text})
-                stats = chunk.stats or stats
+            async with aclosing(session.submit(text, _MAX_TOKENS)) as chunks:
+                async for chunk in chunks:
+                    if chunk.text:
+                        first = first or loop.time()
+                        parts.append(chunk.text)
+                        await self.socket.send_json({"type": "token", "text": chunk.text})
+                    stats = chunk.stats or stats
         except Exception as error:
             log.warning("turn failed", exc_info=True)
             await self._next_turn()

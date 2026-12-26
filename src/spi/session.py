@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator
+from contextlib import aclosing
 from dataclasses import dataclass
 
 from .backend import Backend, Chunk, Message
@@ -76,8 +77,9 @@ class Session:
         await self._cancel_all()
         self.metrics.invalidated = sum(not text.startswith(sent) for sent in self._sent)
         prompt = await self.backend.render(self._messages(text))
-        async for chunk in self.backend.generate(prompt, max_tokens):
-            yield chunk
+        async with aclosing(self.backend.generate(prompt, max_tokens)) as chunks:
+            async for chunk in chunks:
+                yield chunk
 
     async def close(self) -> None:
         self._closed = True
