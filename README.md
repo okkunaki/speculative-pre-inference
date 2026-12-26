@@ -39,6 +39,13 @@ uv run spi-bench                                # results/ に出力
 
 Web チャットには認証がないため、`127.0.0.1` だけで待ち受けます。
 
+実際の打ち方で測るには、入力を記録して再生します。記録は `recordings/`（Git の対象外）に保存します。
+
+```bash
+uv run spi-web --record recordings
+uv run spi-bench --traces recordings --out recordings/results --name recorded
+```
+
 ## 開発
 
 テスト駆動で進めます。手順は [docs/development-process.md](docs/development-process.md) を参照してください。
