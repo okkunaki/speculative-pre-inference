@@ -91,9 +91,9 @@ def test_w06_backend_failure():
 
 def test_w07_rejects_foreign_origin():
     _, client = make()
-    with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect("/ws", headers={"origin": "https://evil.example"}):
-            pass
+    foreign = {"origin": "https://evil.example"}
+    with pytest.raises(WebSocketDisconnect), client.websocket_connect("/ws", headers=foreign):
+        pass
     with client.websocket_connect("/ws", headers={"origin": "http://127.0.0.1:8765"}):
         pass
 
