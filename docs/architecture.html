@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>システムアーキテクチャ</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --panel: #ffffff; --ink: #1d2126; --sub: #5b6470; --line: #c9ced6;
+    --core: #e8f0ff; --core-line: #3b66c4; --entry: #eef7ee; --entry-line: #3f8a52;
+    --ext: #fff4e2; --ext-line: #b7791f; --data: #f1f2f4; --data-line: #8b93a1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171a; --panel: #1c1f23; --ink: #e6e8eb; --sub: #a3abb6; --line: #3a4049;
+      --core: #1c2a47; --core-line: #7aa2f7; --entry: #1b2f22; --entry-line: #6cc283;
+      --ext: #35290f; --ext-line: #e0a84b; --data: #24272c; --data-line: #7d8694;
+    }
+  }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.7 system-ui, -apple-system, "Hiragino Sans", sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 40px 0 8px; }
+  p { margin: 4px 0 12px; color: var(--sub); }
+  .figure { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+            overflow-x: auto; padding: 8px; }
+  svg { display: block; width: 100%; min-width: 720px; height: auto; }
+  svg text { fill: var(--ink); font-size: 13px; }
+  svg .name { font: 600 14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  svg .sub { fill: var(--sub); font-size: 12px; }
+  svg .core { fill: var(--core); stroke: var(--core-line); }
+  svg .entry { fill: var(--entry); stroke: var(--entry-line); }
+  svg .ext { fill: var(--ext); stroke: var(--ext-line); }
+  svg .data { fill: var(--data); stroke: var(--data-line); }
+  svg rect { stroke-width: 1.5; }
+  svg .edge { fill: none; stroke: var(--sub); stroke-width: 1.5; }
+  svg .dashed { stroke-dasharray: 6 4; }
+  svg .head { fill: var(--sub); }
+  svg .hollow { fill: var(--panel); stroke: var(--sub); stroke-width: 1.5; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--data); }
+  .table { overflow-x: auto; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+</style>
+</head>
+<body>
+<main>
+<h1>システムアーキテクチャ</h1>
+<p>Speculative Pre-Inference の現在の実装（<code>src/spi/</code>、2026-12-26 時点）。</p>
+
+<h2>1. コンポーネント構成</h2>
+<p>実線の矢印は呼び出しやデータの流れ、破線と白抜き三角は「インターフェースを実装する」関係。</p>
+<div class="figure">
+<svg viewBox="0 0 960 740" role="img" aria-label="コンポーネント構成図">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto">
+      <path class="hollow" d="M1 1L11 6L1 11z"/>
+    </marker>
+  </defs>
+
+  <rect class="entry" x="40" y="140" width="240" height="64" rx="8"/>
+  <text class="name" x="160" y="167" text-anchor="middle">static/index.html</text>
+  <text class="sub" x="160" y="188" text-anchor="middle">ブラウザの入力欄と回答表示</text>
+
+  <rect class="data" x="680" y="30" width="240" height="64" rx="8"/>
+  <text class="name" x="800" y="57" text-anchor="middle">traces/*.json</text>
+  <text class="sub" x="800" y="78" text-anchor="middle">入力操作の記録（7 本）</text>
+
+  <rect class="entry" x="680" y="140" width="240" height="64" rx="8"/>
+  <text class="name" x="800" y="167" text-anchor="middle">trace.py</text>
+  <text class="sub" x="800" y="188" text-anchor="middle">(時刻, 入力全文) の列に展開</text>
+
+  <rect class="entry" x="40" y="260" width="240" height="90" rx="8"/>
+  <text class="name" x="160" y="290" text-anchor="middle">web.py</text>
+  <text class="sub" x="160" y="312" text-anchor="middle">Starlette + WebSocket</text>
+  <text class="sub" x="160" y="331" text-anchor="middle">会話履歴を持ち、ターンごとに Session</text>
+
+  <rect class="core" x="360" y="260" width="240" height="90" rx="8"/>
+  <text class="name" x="480" y="290" text-anchor="middle">session.py</text>
+  <text class="sub" x="480" y="312" text-anchor="middle">開始・継続・中断の判断と状態</text>
+  <text class="sub" x="480" y="331" text-anchor="middle">Session / Config / TurnMetrics</text>
+
+  <rect class="entry" x="680" y="260" width="240" height="90" rx="8"/>
+  <text class="name" x="800" y="290" text-anchor="middle">bench.py</text>
+  <text class="sub" x="800" y="312" text-anchor="middle">通常方式と先行方式を再生・比較</text>
+  <text class="sub" x="800" y="331" text-anchor="middle">run_turn / summarize / report</text>
+
+  <rect class="core" x="40" y="400" width="240" height="64" rx="8"/>
+  <text class="name" x="160" y="427" text-anchor="middle">text.py</text>
+  <text class="sub" x="160" y="448" text-anchor="middle">stable_prefix：未確定の末尾を除く</text>
+
+  <rect class="core" x="360" y="400" width="240" height="78" rx="8"/>
+  <text class="name" x="480" y="425" text-anchor="middle">backend.py</text>
+  <text class="sub" x="480" y="446" text-anchor="middle">«Protocol» Backend</text>
+  <text class="sub" x="480" y="465" text-anchor="middle">render / prefill / generate</text>
+
+  <rect class="data" x="730" y="400" width="190" height="64" rx="8"/>
+  <text class="name" x="825" y="427" text-anchor="middle">results/</text>
+  <text class="sub" x="825" y="448" text-anchor="middle">生データとレポート</text>
+
+  <rect class="core" x="360" y="530" width="240" height="64" rx="8"/>
+  <text class="name" x="480" y="557" text-anchor="middle">llama.py</text>
+  <text class="sub" x="480" y="578" text-anchor="middle">LlamaServerBackend</text>
+
+  <rect class="ext" x="200" y="650" width="560" height="76" rx="8"/>
+  <text class="name" x="480" y="677" text-anchor="middle">llama-server（127.0.0.1:8089、scripts/serve.sh）</text>
+  <text class="sub" x="480" y="698" text-anchor="middle">Qwen3-8B Q4_K_M ／ Metal GPU ／ KV キャッシュ（スロット 0）</text>
+  <text class="sub" x="480" y="716" text-anchor="middle">-np 1  -b 256  -cram 0  --metrics  --reasoning off</text>
+
+  <path class="edge" d="M160 204V260" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text class="sub" x="170" y="237">WebSocket（input / submit / mode）</text>
+  <path class="edge" d="M800 94V140" marker-end="url(#a)"/>
+  <path class="edge" d="M800 204V260" marker-end="url(#a)"/>
+  <path class="edge" d="M280 305H360" marker-end="url(#a)"/>
+  <path class="edge" d="M680 305H600" marker-end="url(#a)"/>
+  <path class="edge" d="M825 350V400" marker-end="url(#a)"/>
+  <path class="edge" d="M390 350V375H160V400" marker-end="url(#a)"/>
+  <path class="edge" d="M480 350V400" marker-end="url(#a)"/>
+  <path class="edge dashed" d="M480 530V478" marker-end="url(#tri)"/>
+  <path class="edge" d="M700 350V562H600" marker-end="url(#a)"/>
+  <text class="sub" x="712" y="518">キャッシュ初期化と</text>
+  <text class="sub" x="712" y="536">処理トークン数の取得</text>
+  <path class="edge" d="M480 594V650" marker-end="url(#a)"/>
+  <text class="sub" x="492" y="618">HTTP: /apply-template, /completion,</text>
+  <text class="sub" x="492" y="636">/metrics, /v1/models</text>
+</svg>
+</div>
+<p><code>web.py</code> と <code>bench.py</code> は起動時に <code>LlamaServerBackend</code> を作り、<code>Session</code> には <code>Backend</code> として渡す。単体テストでは偽の実装（<code>tests/fakes.py</code>）に差し替える。</p>
+
+<h2>2. 1 ターンの流れ</h2>
+<div class="figure">
+<svg viewBox="0 0 960 660" role="img" aria-label="1ターンのシーケンス図">
+  <rect class="entry" x="50" y="16" width="200" height="40" rx="8"/>
+  <text class="name" x="150" y="41" text-anchor="middle">web.py / bench.py</text>
+  <rect class="core" x="370" y="16" width="180" height="40" rx="8"/>
+  <text class="name" x="460" y="41" text-anchor="middle">Session</text>
+  <rect class="ext" x="710" y="16" width="180" height="40" rx="8"/>
+  <text class="name" x="800" y="41" text-anchor="middle">llama-server</text>
+  <path class="edge dashed" d="M150 56V645M460 56V645M800 56V645"/>
+
+  <path class="edge" d="M150 92H460" marker-end="url(#a)"/>
+  <text x="165" y="85">open()</text>
+  <path class="edge" d="M460 112H800" marker-end="url(#a)"/>
+  <text x="475" y="105">head（履歴部分）を描画して prefill</text>
+
+  <path class="edge" d="M150 162H460" marker-end="url(#a)"/>
+  <text x="165" y="155">on_input(全文)　すぐ戻る</text>
+  <text class="sub" x="475" y="184">0.3 秒の停止、または 400 文字以上の増加で開始</text>
+  <path class="edge" d="M460 210H800" marker-end="url(#a)"/>
+  <text x="475" y="203">prefill(head + 安定した接頭辞)</text>
+
+  <path class="edge" d="M150 265H460" marker-end="url(#a)"/>
+  <text x="165" y="258">on_input（延長）</text>
+  <text class="sub" x="475" y="269">実行中の完了を待ってから、続きを送る</text>
+
+  <path class="edge" d="M150 320H460" marker-end="url(#a)"/>
+  <text x="165" y="313">on_input（途中を修正）</text>
+  <path class="edge dashed" d="M460 345H800" marker-end="url(#a)"/>
+  <text x="475" y="338">実行中を中断（接続を閉じる）</text>
+  <path class="edge" d="M460 385H800" marker-end="url(#a)"/>
+  <text x="475" y="378">修正後の内容で prefill</text>
+
+  <path class="edge" d="M150 440H460" marker-end="url(#a)"/>
+  <text x="165" y="433">submit(確定した全文)</text>
+  <text class="sub" x="475" y="460">実行中が接頭辞なら完了を待つ。分岐なら中断</text>
+  <path class="edge" d="M460 495H800" marker-end="url(#a)"/>
+  <text x="475" y="488">実際の入力を描画（/apply-template）</text>
+  <path class="edge" d="M460 535H800" marker-end="url(#a)"/>
+  <text x="475" y="528">generate：一致する接頭辞は KV キャッシュを再利用</text>
+  <path class="edge dashed" d="M800 585H460" marker-end="url(#a)"/>
+  <text x="475" y="578">回答をストリーミング</text>
+  <path class="edge dashed" d="M460 620H150" marker-end="url(#a)"/>
+  <text x="165" y="613">Chunk（最後に Stats）</text>
+</svg>
+</div>
+<p>送信前に呼ぶのは描画と prefill だけで、回答は生成しない。先行処理が失敗しても、確定時は同じ経路で回答する。</p>
+
+<h2>3. 仕様書の構成要素との対応</h2>
+<div class="table">
+<table>
+  <tr><th>仕様書のコンポーネント</th><th>実装</th><th>仕様との差</th></tr>
+  <tr><td>Client</td><td><code>web.py</code>、<code>static/index.html</code>（評価時は <code>trace.py</code> が代わり）</td><td>なし</td></tr>
+  <tr><td>Speculation Scheduler</td><td><code>session.py</code></td><td>同時に有効な先行処理は 1 つ</td></tr>
+  <tr><td>Inference Adapter</td><td><code>llama.py</code>（型は <code>backend.py</code>）</td><td>llama-server のみ対応</td></tr>
+  <tr><td>State / Cache Manager</td><td><code>session.py</code>（状態）＋ llama-server（KV キャッシュ）</td><td>独立したモジュールはない。入力リビジョン番号とコンテキスト識別子は持たず、古い処理はタスクの同一性で区別し、コンテキストは <code>Session</code> ごとに固定</td></tr>
+  <tr><td>Evaluator</td><td><code>bench.py</code></td><td>なし</td></tr>
+</table>
+</div>
+</main>
+</body>
+</html>
