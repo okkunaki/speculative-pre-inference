@@ -3,6 +3,7 @@ import asyncio
 import pytest
 from fakes import HEAD, FakeBackend
 
+from spi.backend import Chunk
 from spi.session import Config, Session
 
 HISTORY = [{"role": "system", "content": "ctx"}]
@@ -223,3 +224,21 @@ async def test_s20_template_without_sentinel():
     assert backend.names("start") == []
     assert session.metrics.failed == 1
     assert await collect(session, "one two") == ["o", "k"]
+
+
+async def test_s21_closing_the_answer_stops_generation():
+    class Endless(FakeBackend):
+        stopped = False
+
+        async def generate(self, prompt, max_tokens):
+            try:
+                while True:
+                    yield Chunk("x")
+            finally:
+                self.stopped = True
+
+    backend, session = make(Endless())
+    stream = session.submit("go")
+    assert (await anext(stream)).text == "x"
+    await stream.aclose()
+    assert backend.stopped
