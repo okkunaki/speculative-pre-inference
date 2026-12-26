@@ -120,7 +120,7 @@ async def test_s10_never_generates_before_submit():
 
 
 async def test_s11_prefill_failure_falls_back():
-    backend, session = make(FakeBackend(fail=True))
+    _, session = make(FakeBackend(fail=True))
     session.on_input("one two ")
     await settle()
     assert await collect(session, "one two three") == ["o", "k"]
@@ -200,6 +200,7 @@ async def test_s18_late_completion_of_stale_prefill():
     backend.gates[1].set()
     await settle()
     assert backend.names("start")[-1] == HEAD + "two three"
+    backend.gates[2].set()  # this backend ignores cancellation, so release it before closing
     await session.close()
 
 

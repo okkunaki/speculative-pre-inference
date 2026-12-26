@@ -10,7 +10,12 @@ spi-bench = "spi.bench:main"
 spi-web = "spi.web:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-asyncio>=0.25", "ruff>=0.9"]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.25",
+    "pytest-timeout>=2.4.0",
+    "ruff>=0.9",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -23,6 +28,7 @@ packages = ["src/spi"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+timeout = 10
 markers = ["integration: needs a running llama-server"]
 addopts = "-m 'not integration'"
 
