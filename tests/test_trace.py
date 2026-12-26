@@ -41,3 +41,12 @@ def test_r05_shipped_traces():
     assert len(traces) >= 6
     assert len({t.name for t in traces}) == len(traces)
     assert all(t.final_text for t in traces)
+
+
+def test_r06_japanese_counterparts():
+    traces = {t.name: t for t in map(load, sorted(TRACES.glob("*.json")))}
+    english = [name for name in traces if not name.startswith("ja-")]
+    for name in english:
+        japanese = traces[f"ja-{name}"]
+        assert any("ぁ" <= char <= "ん" for char in japanese.final_text), name
+        assert len(japanese.events) > 1, name

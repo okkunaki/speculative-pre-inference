@@ -100,3 +100,8 @@ def test_h08_render_file(tmp_path):
     output = render_file(source, notes)
     assert output == tmp_path / "run.html"
     assert "<p>first</p>" in output.read_text() and "<p>second</p>" in output.read_text()
+
+
+def test_h09_japanese_trace_label():
+    text = html_report(rows(results(trace="ja-paste-then-ask")), {}, [])
+    assert "コードを貼って質問する（日本語入力）" in text
