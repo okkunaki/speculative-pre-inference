@@ -50,3 +50,10 @@ def test_r06_japanese_counterparts():
         japanese = traces[f"ja-{name}"]
         assert any("ぁ" <= char <= "ん" for char in japanese.final_text), name
         assert len(japanese.events) > 1, name
+
+
+@pytest.mark.parametrize("name", ["06-edit-before-send", "16-ja-edit-before-send"])
+def test_r07_edit_before_send_changes_only_the_end(name):
+    before, after = (event.text for event in load(TRACES / f"{name}.json").events[-2:])
+    assert before != after
+    assert after.startswith(before[:-100])
