@@ -7,5 +7,5 @@
   {"pause": 1.0},
   {"paste": "説明してください"},
   {"pause": 1.0},
-  {"replace": ["handler_12", "handler_21"]},
+  {"replace": ["handler_12が", "handler_21が"]},
   {"pause": 0.2}]}
