@@ -34,7 +34,17 @@ def synthetic_code(functions: int) -> str:
     )
 
 
+def _recorded(spec: dict) -> Trace:
+    events = [Event(t, text) for t, text in spec["events"]]
+    times = [0, *(event.t for event in events), spec["submit_at"]]
+    if not events or times != sorted(times):
+        raise ValueError("events must be non-empty, in time order and before submit_at")
+    return Trace(spec["name"], spec["description"], events, spec["submit_at"])
+
+
 def build(spec: dict) -> Trace:
+    if "events" in spec:
+        return _recorded(spec)
     t, text = 0.0, ""
     events: list[Event] = []
 
