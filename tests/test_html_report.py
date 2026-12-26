@@ -111,3 +111,8 @@ def test_h10_note_headings():
     text = html_report(two_contexts(), {}, ["## Why", "because", "## Then"])
     assert "<h2>Why</h2><p>because</p><h2>Then</h2>" in text
     assert "<h2>考察</h2>" not in text
+
+
+def test_h11_nested_condition():
+    text = html_report(two_contexts(), {"settings": {"a": 1, "b": True}}, [])
+    assert "settings: a=1、b=True" in text
