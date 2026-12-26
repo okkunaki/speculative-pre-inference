@@ -78,3 +78,10 @@ async def test_a05_http_error():
 async def test_a06_model_name():
     _, handler = recording(httpx.Response(200, json={"data": [{"id": "some-model"}]}))
     assert await backend(handler).model_name() == "some-model"
+
+
+async def test_a07_processed_total():
+    text = "# TYPE llamacpp:prompt_tokens_total counter\nllamacpp:prompt_tokens_total 3328\n"
+    seen, handler = recording(httpx.Response(200, text=text))
+    assert await backend(handler).processed_total() == 3328
+    assert seen == [("/metrics", None)]

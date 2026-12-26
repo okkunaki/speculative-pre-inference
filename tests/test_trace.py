@@ -1,0 +1,43 @@
+from pathlib import Path
+
+import pytest
+
+from spi.trace import build, load, synthetic_code
+
+TRACES = Path(__file__).parent.parent / "traces"
+
+
+def make(*ops):
+    return build({"name": "t", "description": "d", "ops": list(ops)})
+
+
+def test_r01_type():
+    trace = make({"type": "abc", "cps": 2})
+    assert [(e.t, e.text) for e in trace.events] == [(0.5, "a"), (1.0, "ab"), (1.5, "abc")]
+    assert trace.submit_at == 1.5
+
+
+def test_r02_paste_pause_replace():
+    trace = make({"paste": "hello world"}, {"pause": 2}, {"replace": ["world", "there"]})
+    assert [(e.t, e.text) for e in trace.events] == [(0.0, "hello world"), (2.0, "hello there")]
+    assert make({"paste": "x"}, {"pause": 3}).submit_at == 3
+    assert trace.final_text == "hello there"
+
+
+@pytest.mark.parametrize("op", [{"replace": ["missing", "x"]}, {"dance": 1}])
+def test_r03_invalid_ops(op):
+    with pytest.raises(ValueError):
+        make({"paste": "abc"}, op)
+
+
+def test_r04_paste_code():
+    code = make({"paste_code": 3}).final_text
+    assert code.count("def ") == 3
+    assert code == synthetic_code(3)
+
+
+def test_r05_shipped_traces():
+    traces = [load(path) for path in sorted(TRACES.glob("*.json"))]
+    assert len(traces) >= 6
+    assert len({t.name for t in traces}) == len(traces)
+    assert all(t.final_text for t in traces)

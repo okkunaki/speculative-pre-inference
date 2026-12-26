@@ -14,6 +14,7 @@ class FakeBackend:
         self.ignore_cancel = ignore_cancel
         self.gates: list[asyncio.Event] = []
         self.events: list[tuple[str, str]] = []
+        self.total = 0
 
     def names(self, kind):
         return [prompt for name, prompt in self.events if name == kind]
@@ -37,9 +38,13 @@ class FakeBackend:
         if self.fail:
             raise RuntimeError("boom")
         self.events.append(("done", prompt))
+        self.total += len(prompt)
         return Stats(processed_tokens=len(prompt))
 
     async def generate(self, prompt, max_tokens):
         self.events.append(("generate", prompt))
         yield Chunk("o")
         yield Chunk("k", Stats(cached_tokens=1))
+
+    async def processed_total(self):
+        return self.total
