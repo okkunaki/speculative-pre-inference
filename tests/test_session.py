@@ -210,3 +210,16 @@ async def test_s19_submit_before_debounce():
     await collect(session, "one two")
     await settle()
     assert [name for name, _ in backend.events] == ["generate"]
+
+
+async def test_s20_template_without_sentinel():
+    class Lossy(FakeBackend):
+        async def render(self, messages):
+            return "<whole prompt>"
+
+    backend, session = make(Lossy())
+    session.on_input("one two ")
+    await settle()
+    assert backend.names("start") == []
+    assert session.metrics.failed == 1
+    assert await collect(session, "one two") == ["o", "k"]
