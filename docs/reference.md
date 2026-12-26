@@ -1,0 +1,1 @@
+- https://www.devas.life/try-new-tech-before-you-understand-it/
