@@ -149,3 +149,8 @@ def test_w11_typing_while_answering(tmp_path):
     traces = [load(p) for p in sorted(tmp_path.glob("*.json"))]
     assert [t.final_text for t in traces] == ["first", "typed early"]
     assert [e.text for e in traces[1].events] == ["typed early"]
+
+
+def test_w12_enter_that_confirms_conversion_does_not_submit():
+    _, client = make()
+    assert "event.keyCode !== 229" in client.get("/").text
