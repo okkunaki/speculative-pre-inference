@@ -255,6 +255,9 @@ async def _run(args: argparse.Namespace) -> None:
     (args.out / f"{args.name}.json").write_text(json.dumps(raw, ensure_ascii=False, indent=1))
     text = report(summarize(results), meta)
     (args.out / f"{args.name}.md").write_text(text)
+    from .html_report import render_file  # imported here because html_report imports this module
+
+    render_file(args.out / f"{args.name}.json")
     print("\n" + text)
 
 
