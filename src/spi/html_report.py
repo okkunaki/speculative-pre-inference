@@ -62,10 +62,11 @@ h3 { font-size: .95rem; margin: 20px 0 4px; }
 .speculative { background: var(--speculative); }
 .value { font-variant-numeric: tabular-nums; font-size: .85rem; white-space: nowrap; }
 .scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: .85rem;
+table { border-collapse: collapse; width: 100%; font-size: .78rem;
   font-variant-numeric: tabular-nums; }
-th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: right;
-  white-space: nowrap; }
+th, td { border-bottom: 1px solid var(--line); padding: 5px 4px; text-align: right; }
+td { white-space: nowrap; }
+td:nth-child(2) { white-space: normal; min-width: 7em; }
 th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
 dt { font-weight: 600; } dd { margin: 0 0 8px; color: var(--sub); }
 """
