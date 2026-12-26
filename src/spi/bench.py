@@ -234,7 +234,7 @@ async def _run(args: argparse.Namespace) -> None:
             "実施日時": datetime.now().strftime("%Y-%m-%d %H:%M"),
             "モデル": await backend.model_name(),
             "反復回数": args.reps,
-            "会話履歴の関数の数": args.context_functions,
+            "事前の文脈の関数の数": args.context_functions,
             "最大生成トークン数": args.max_tokens,
             "先行処理の設定": asdict(config),
         }
