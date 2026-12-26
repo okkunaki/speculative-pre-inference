@@ -57,3 +57,20 @@ def test_r07_edit_before_send_changes_only_the_end(name):
     before, after = (event.text for event in load(TRACES / f"{name}.json").events[-2:])
     assert before != after
     assert after.startswith(before[:-100])
+
+
+def test_r08_recorded_events():
+    trace = build(
+        {"name": "t", "description": "d", "events": [[0, "a"], [0.5, "ab"]], "submit_at": 2}
+    )
+    assert [(e.t, e.text) for e in trace.events] == [(0, "a"), (0.5, "ab")]
+    assert (trace.submit_at, trace.final_text) == (2, "ab")
+
+
+@pytest.mark.parametrize(
+    ("events", "submit_at"),
+    [([[1, "a"], [0.5, "b"]], 2), ([[0, "a"], [3, "b"]], 2), ([[-1, "a"]], 2), ([], 2)],
+)
+def test_r09_invalid_events(events, submit_at):
+    with pytest.raises(ValueError):
+        build({"name": "t", "description": "d", "events": events, "submit_at": submit_at})
