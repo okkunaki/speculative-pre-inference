@@ -58,7 +58,15 @@ def test_h04_table():
     text = html_report(two_contexts(), {}, [])
     table = text[text.index("<table") : text.index("</table>")]
     assert table.count("<tr>") == 3
-    for header in ("TTFT p50", "TTFT p95", "E2E p50", "再利用成功率", "追加トークン", "無効化率", "回答一致率"):
+    for header in (
+        "TTFT p50",
+        "TTFT p95",
+        "E2E p50",
+        "再利用成功率",
+        "追加トークン",
+        "無効化率",
+        "回答一致率",
+    ):
         assert header in table
     assert "100%" in table and "+10" in table
 
