@@ -1,4 +1,5 @@
-export type Shown = { text: string; seconds: number }
+// `seconds` is null while the reply is still arriving.
+export type Shown = { text: string; seconds: number | null }
 
 export type Status =
   | 'idle'

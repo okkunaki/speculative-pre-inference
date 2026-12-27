@@ -3,6 +3,7 @@ import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { Shown, Status } from '../types'
 import { excerpt } from './excerpt'
+import { visible } from './stream'
 
 const PAUSE_MS = 1000
 const CLEAR_MS = 300
@@ -122,10 +123,20 @@ const run = async ($: EngineInterface, s: Draft): Promise<void> => {
   await update($, status, () => 'running')
   const startedAt = await $.clock.now()
   const past = excerpt(await $.session.messages())
-  const result = await $.model.complete(
+  const reply = $.model.stream(
     { model: MODEL, prompt: ask(text, past), effort: 'low' },
     { signal: mine.stop.signal },
   )
+  let soFar = ''
+  for await (const piece of reply) {
+    soFar += piece.text
+    const part = visible(soFar)
+    if (part && s.running === mine) {
+      s.shownFor = mine.draft
+      await update($, shown, () => ({ text: part, seconds: null }))
+    }
+  }
+  const result = await reply.result
   if (s.running !== mine) {
     return
   }
@@ -293,7 +304,7 @@ export const register: Register = on => {
       .filter(line => line.trim() !== '')
       .slice(0, room)
     const made =
-      draft && state === 'idle'
+      draft?.seconds != null && state === 'idle'
         ? `・${draft.seconds.toFixed(1)} 秒で生成（実際の回答とは違うことがあります）`
         : ''
 
