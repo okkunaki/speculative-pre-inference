@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-プロンプトの入力中に LLM の prefill を先に進め、送信から回答開始までの時間(TTFT)を短くする実験的な実装。送信前に回答は生成しない。仕様は `docs/spec.md`、決定事項は `docs/decisions.md`。
+プロンプトの入力中に LLM の prefill を先に進め、送信から回答開始までの時間(TTFT)を短くする実験的な実装。`src/spi/` は送信前に回答を生成しない(`mods/draft-preview/` は下書きを生成する)。仕様は `docs/spec.md`、決定事項は `docs/decisions.md`。
 
 ## コマンド
 
@@ -38,6 +38,21 @@ uv run python -m spi.html_report results/qwen3-8b.json --notes results/qwen3-8b.
 - 先行して読み込む文字列は、最終プロンプトの接頭辞でなければ再利用されない。`render_head` は番兵文字列でチャットテンプレートを分割している。
 - 先行処理の失敗で通常の生成経路を壊さない。
 
+## mods/draft-preview
+
+ターミナル版 Claude Code の mod。`src/spi/` とはコードを共有しない。
+
+```bash
+claude plugin test mods/draft-preview        # 単体テスト
+claude plugin validate mods/draft-preview
+claude --plugin-dir mods/draft-preview       # 読み込んで起動
+```
+
+- mod に対応した版の `claude` が必要(2.1.358 で確認、2.1.221 は未対応)。
+- `$` はファイル直下で宣言した関数にしか渡せない。
+- `$.state` のキーは `types/index.d.ts` の `interface PluginState` に直接書く。型の別名にすると `validate` が通らない。
+- `.claude-plugin/types/` は読み込み時に生成される。型チェックは `tsc -p mods/draft-preview`。
+
 ## llama-server の前提
 
 実験は `scripts/serve.sh` のフラグに依存する。根拠は `docs/experiments/01-llama-server.md`。
@@ -59,6 +74,8 @@ uv run python -m spi.html_report results/qwen3-8b.json --notes results/qwen3-8b.
 ## 開発の進め方
 
 - `docs/development-process.md` の TDD に従う。設計書は `docs/design/`、テスト項目書は `docs/tests/`。赤は `test:`、緑は `feat:` か `fix:` で別々にコミットする。
+- 緑の後に実装を壊し、テストが赤になることを確かめる。戻して緑を確認するまでが一工程。
+- コミット前に、対象ファイルに API キー、個人の情報、勤務先の情報がないことを確認する。
 - `develop` に直接コミットする。push は指示があったときだけ。意図の違う変更は別のコミットにする。
 - 文書は日本語、コードのコメントとコミットメッセージは英語。
 - 図表を含むレポートは HTML で作る。
