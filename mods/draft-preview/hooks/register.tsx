@@ -11,6 +11,10 @@ const MIN_CHARS = 10
 const MAX_PER_PROMPT = 20
 const MAX_LINES = 8
 const MODEL = 'haiku'
+const KEEP = 'keep'
+const USE_DRAFT = '下書きを回答にする'
+const ASK_MODEL = '本物の回答を作る'
+const NOTE = '（Haiku の下書き。直近の会話だけを参照し、ツールでは確認していません）'
 
 const isEnabled = atom({ plugin: 'draft-preview', key: 'isEnabled' } as const, false)
 const chars = atom({ plugin: 'draft-preview', key: 'chars' } as const, 0)
@@ -66,6 +70,8 @@ type Draft = {
   submits: number
   isHeld: boolean
   isKept: boolean
+  // The draft chosen as the answer, waiting for its turn.
+  chosen: { sent: string; answer: string; turnId?: string } | undefined
 }
 
 const cancelTimer = (s: Draft) => {
@@ -110,6 +116,20 @@ const leave = async ($: EngineInterface, s: Draft) => {
   await setCount($, s, 0)
   if (!s.running) {
     await update($, status, () => 'idle')
+  }
+}
+
+const isKeepOn = async ($: EngineInterface) => (await $.store.get(KEEP)) === true
+
+// Whether the person takes the draft on screen for the answer. A dialog that
+// is dismissed means no, so that what was typed is still sent.
+const takesDraft = async ($: EngineInterface) => {
+  try {
+    const choice = await $.ui.ask('この下書きを回答にしますか？', [USE_DRAFT, ASK_MODEL])
+
+    return choice === USE_DRAFT
+  } catch {
+    return false
   }
 }
 
@@ -221,31 +241,38 @@ export const register: Register = on => {
     submits: 0,
     isHeld: false,
     isKept: false,
+    chosen: undefined,
   }
 
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'draft',
-      description: '入力中のプロンプトから回答の下書きを作る（on / off）',
+      description: '入力中のプロンプトから回答の下書きを作る（on / off / keep on / keep off）',
     })
 
     return next(e)
   })
 
   on('command.run', { command: 'draft' }, async ($, e) => {
-    const arg = e.args.trim()
+    const arg = e.args.trim().split(/\s+/).join(' ')
     if (arg === 'on' || arg === 'off') {
       await update($, isEnabled, () => arg === 'on')
       if (arg === 'off') {
         await discard($, s)
       }
     }
-
-    return {
-      text: (await read($, isEnabled))
-        ? '下書きは on です。未送信の入力が API に送られます。'
-        : '下書きは off です。/draft on で有効にします。',
+    if (arg === 'keep on' || arg === 'keep off') {
+      await $.store.set(KEEP, arg === 'keep on')
     }
+
+    const preview = (await read($, isEnabled))
+      ? '下書きは on です。未送信の入力が API に送られます。'
+      : '下書きは off です。/draft on で有効にします。'
+    const keep = (await isKeepOn($))
+      ? 'keep は on です。送信時に、下書きを回答にするか選べます。'
+      : 'keep は off です。Enter では常に本物の回答を作ります。'
+
+    return { text: `${preview}\n${keep}` }
   })
 
   on('prompt.edit', async ($, e, next) => {
@@ -285,6 +312,7 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    s.chosen = undefined
     if (e.origin.kind === 'composer' && !e.command && (await read($, isEnabled))) {
       const sent = e.text.trim()
       const isShown = s.shownFor !== '' && s.shownFor.trim() === sent
@@ -293,6 +321,20 @@ export const register: Register = on => {
       await setCount($, s, 0)
       s.latest = ''
       cancelTimer(s)
+
+      // Only a whole draft of exactly this can stand in for the answer, and not
+      // beside a running turn or a picture the draft never saw.
+      const draft = await read($, shown)
+      if (isShown && !isComing && !e.turnId && !e.attachments?.length && (await isKeepOn($))) {
+        // The box empties while the question is up: hold the draft against that.
+        s.isHeld = true
+        if (draft && (await takesDraft($))) {
+          s.chosen = { sent: e.text, answer: `${draft.text}\n\n${NOTE}` }
+          await discard($, s)
+
+          return next(e)
+        }
+      }
 
       // A draft made from exactly what was sent stays up until the real answer.
       if (isShown || isComing) {
@@ -317,6 +359,33 @@ export const register: Register = on => {
     }
 
     return next(e)
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (!e.agentId && s.chosen && e.text === s.chosen.sent) {
+      s.chosen.turnId = e.turnId
+    }
+
+    return next(e)
+  })
+
+  // The chosen draft is the turn's response: no request is made for it.
+  on('turn.step', async function* ($, e, next) {
+    const chosen = s.chosen
+    if (e.agentId || e.index !== 0 || chosen?.turnId !== e.turnId) {
+      return yield* next(e)
+    }
+    s.chosen = undefined
+    yield { kind: 'text', index: 0, text: chosen.answer }
+
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer: chosen.answer,
+      toolUses: [],
+      stopReason: 'end_turn',
+      usage: null,
+    }
   })
 
   on('turn.complete', async ($, e, next) => {
