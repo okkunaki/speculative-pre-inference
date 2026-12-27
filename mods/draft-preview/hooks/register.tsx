@@ -62,6 +62,10 @@ const cancelTimer = (s: Draft) => {
 }
 
 const abort = (s: Draft) => {
+  // What was cut short was never drafted.
+  if (s.running) {
+    s.tried = ''
+  }
   s.running?.stop.abort()
   s.running = undefined
 }
