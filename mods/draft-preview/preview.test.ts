@@ -158,7 +158,8 @@ test('M17 one prompt gets twenty drafts at most', async ($, on) => {
   await edit($, '', B)
   await clock.advance(1000)
 
-  expect(calls.length).toBe(21)
+  // The twenty-first is the draft made of what was sent, and B the next.
+  expect(calls.length).toBe(22)
 })
 
 test('M18 submitting the drafted text keeps the draft for the turn', async ($, on) => {
@@ -317,7 +318,7 @@ test('M28 a failed request is said on the band', async ($, on) => {
 
 test('M29 a draft still on its way at submit is shown', async ($, on) => {
   const clock = engine(on)
-  model(on, clock, { delay: 3000 })
+  const calls = model(on, clock, { delay: 3000 })
   await start($)
   await draft($, 'on')
   await edit($, '', A)
@@ -329,6 +330,7 @@ test('M29 a draft still on its way at submit is shown', async ($, on) => {
   const ui = await $.ui.mount(BAND)
 
   expect(await shows(ui, /回答1/)).toBe(true)
+  expect(calls.length).toBe(1)
   await ui.unmount()
 })
 
@@ -469,4 +471,59 @@ test('M52 a draft replaced while the conversation is read is never sent', async 
 
   expect(calls.length).toBe(1)
   expect(calls[0]?.prompt.includes(B)).toBe(true)
+})
+
+test('M60 sending what has no draft makes one without holding the send', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock, { delay: 3000 })
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+
+  await submit($, A)
+  await clock.advance(3000)
+  const ui = await $.ui.mount(BAND)
+
+  expect(calls.length).toBe(1)
+  expect(await shows(ui, /回答1/)).toBe(true)
+  expect(await shows(ui, /下書き 0\/20/)).toBe(true)
+  await turnEnds($)
+  expect(await shows(ui, /回答1/)).toBe(false)
+  await ui.unmount()
+})
+
+test('M61 no draft is made at send for short text, a path or mid-turn', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock)
+  await start($)
+  await draft($, 'on')
+
+  await submit($, 'こんにちは')
+  await submit($, '/usr/local/bin を確認してください')
+  await $.prompt.submit({
+    text: A,
+    wait: false,
+    origin: { kind: 'composer' },
+    ...({ turnId: 't0' } as object),
+  })
+  await clock.advance(5000)
+
+  expect(calls.length).toBe(0)
+})
+
+test('M62 a turn that ends before the send draft arrives drops it', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock, { delay: 3000 })
+  await start($)
+  await draft($, 'on')
+  await submit($, A)
+  await clock.advance(100)
+
+  await turnEnds($)
+  await clock.advance(5000)
+  const ui = await $.ui.mount(BAND)
+
+  expect(calls[0]?.signal.aborted).toBe(true)
+  expect(await shows(ui, /回答1/)).toBe(false)
+  await ui.unmount()
 })
