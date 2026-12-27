@@ -499,7 +499,9 @@ test('M61 no draft is made at send for short text, a path or mid-turn', async ($
   await draft($, 'on')
 
   await submit($, 'こんにちは')
+  await clock.advance(1000)
   await submit($, '/usr/local/bin を確認してください')
+  await clock.advance(1000)
   await $.prompt.submit({
     text: A,
     wait: false,
