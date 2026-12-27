@@ -36,6 +36,7 @@ test('M10 one draft is made after a second without typing', async ($, on) => {
   expect(calls.length).toBe(1)
   expect(calls[0]?.prompt.includes(A)).toBe(true)
   expect(calls[0]?.effort).toBe('low')
+  expect(calls[0]?.model).toBe('haiku')
 })
 
 test('M11 short drafts and commands are not drafted', async ($, on) => {
@@ -197,51 +198,6 @@ test('M19 emptying the box without submitting drops the draft', async ($, on) =>
   await clock.advance(1000)
 
   expect(await shows(ui, /回答1/)).toBe(false)
-  await ui.unmount()
-})
-
-test('M20 a large cache write stops naming the effort', async ($, on) => {
-  const clock = engine(on)
-  const toasts: string[] = []
-  on('ui.toast', (_, e) => {
-    toasts.push(JSON.stringify(e))
-
-    return { value: undefined }
-  })
-  const calls = model(on, clock, {
-    reply: n => ({ cacheWrite: n === 1 ? 50_000 : 0 }),
-  })
-  await start($)
-  await draft($, 'on')
-
-  await edit($, '', A)
-  await clock.advance(1000)
-  await edit($, A, B)
-  await clock.advance(1000)
-
-  expect(toasts.length).toBe(1)
-  expect(calls[1]?.effort).toBeUndefined()
-})
-
-test('M21 before the first turn the band says why', async ($, on) => {
-  const clock = engine(on)
-  const calls = model(on, clock, { reply: n => ({ isUnforkable: n === 1 }) })
-  await start($)
-  await draft($, 'on')
-  const ui = await $.ui.mount(BAND)
-
-  await edit($, '', A)
-  await clock.advance(1000)
-  expect(await shows(ui, /最初のやり取りの後/)).toBe(true)
-
-  let box = A
-  for (let i = 1; i <= 20; i++) {
-    await edit($, box, `${B}${i}`)
-    box = `${B}${i}`
-    await clock.advance(1000)
-  }
-
-  expect(calls.length).toBe(21)
   await ui.unmount()
 })
 
@@ -466,4 +422,51 @@ test('M34 the band counts the drafts made for this prompt', async ($, on) => {
 
   expect(await shows(ui, /下書き 0\/20/)).toBe(true)
   await ui.unmount()
+})
+
+test('M50 the request carries the conversation as it stands', async ($, on) => {
+  const clock = engine(on)
+  const rows = [{ role: 'user' as const, text: '合言葉は青い灯台です', toolUses: [] }]
+  const calls = model(on, clock, { rows })
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+  expect(calls[0]?.prompt.includes('<conversation>\n[user] 合言葉は青い灯台です\n</conversation>')).toBe(true)
+
+  rows.push({ role: 'user', text: '次は赤い橋です', toolUses: [] })
+  await edit($, A, B)
+  await clock.advance(1000)
+
+  expect(calls[1]?.prompt.includes('[user] 次は赤い橋です')).toBe(true)
+})
+
+test('M51 with no conversation yet a draft is still made', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock)
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+  const ui = await $.ui.mount(BAND)
+
+  expect(calls[0]?.prompt.includes('<conversation>')).toBe(false)
+  expect(await shows(ui, /回答1/)).toBe(true)
+  await ui.unmount()
+})
+
+test('M52 a draft replaced while the conversation is read is never sent', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock, { rowsDelay: 1500 })
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+
+  await edit($, A, B)
+  await clock.advance(1000)
+  await clock.advance(5000)
+
+  expect(calls.length).toBe(1)
+  expect(calls[0]?.prompt.includes(B)).toBe(true)
 })

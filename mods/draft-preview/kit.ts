@@ -1,6 +1,6 @@
 import { mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { On, SessionMessage } from 'claude-code'
 
 export const BAND = {
   plugin: 'draft-preview',
@@ -85,35 +85,46 @@ export const turnEnds = ($: Engine, agentId?: string) =>
     reason: 'answer',
   })
 
-type Reply = {
-  text?: string
-  cacheWrite?: number
-  isUnforkable?: boolean
-  isError?: boolean
-}
+type Reply = { text?: string; isError?: boolean }
 
-// Stands in for the model. `delay` is on the mocked clock.
+// Stands in for the model and for the conversation it is told about. `delay`
+// and `rowsDelay` are on the mocked clock.
 export const model = (
   on: On,
   clock: ReturnType<typeof engine>,
-  { delay = 0, reply = (_: number): Reply => ({}) } = {},
+  {
+    delay = 0,
+    reply = (_: number): Reply => ({}),
+    rows = [] as SessionMessage[],
+    rowsDelay = 0,
+  } = {},
 ) => {
-  const calls: { prompt: string; effort?: string; signal: AbortSignal }[] = []
-  on('model.fork', async (_, e, next) => {
+  const calls: {
+    model: string
+    prompt: string
+    effort?: string
+    signal: AbortSignal
+  }[] = []
+  on('session.messages', async () => {
+    if (rowsDelay > 0) {
+      await clock.sleep(rowsDelay)
+    }
+
+    return { value: [...rows] }
+  })
+  on('model.complete', async (_, e, next) => {
     const n = calls.push({
-      prompt: e.prompt,
+      model: e.model,
+      prompt: String(e.prompt),
       effort: e.effort,
       signal: next.signal,
     })
     if (delay > 0) {
       await clock.sleep(delay)
     }
-    const { text = `回答${n}`, cacheWrite = 0, isUnforkable, isError } = reply(n)
+    const { text = `回答${n}`, isError } = reply(n)
     if (isError) {
       return { value: { isAnswered: false, reason: 'api-error' } }
-    }
-    if (isUnforkable) {
-      return { value: { isAnswered: false, reason: 'nothing-to-fork' } }
     }
 
     return {
@@ -123,8 +134,8 @@ export const model = (
         usage: {
           input_tokens: 10,
           output_tokens: 20,
-          cache_read_input_tokens: 1000,
-          cache_creation_input_tokens: cacheWrite,
+          cache_read_input_tokens: 0,
+          cache_creation_input_tokens: 0,
         },
       },
     }
