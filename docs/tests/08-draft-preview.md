@@ -1,6 +1,6 @@
 # テスト項目 08：回答の下書き（Claude Code mod）
 
-対象：`mods/draft-preview/toggle.test.ts`（M01–M04）、`mods/draft-preview/preview.test.ts`（M10–M22）
+対象：`mods/draft-preview/toggle.test.ts`（M01–M04）、`mods/draft-preview/preview.test.ts`（M10–M23）
 
 実行：`claude plugin test mods/draft-preview`
 
@@ -30,3 +30,4 @@
 | M20 | キャッシュ書き込みが 20,000 トークン超 | 通知し、次から `effort` を指定しない |
 | M21 | 最初のターンの前（`nothing-to-fork`） | 理由を表示し、回数に数えない |
 | M22 | 作成中に `/draft off` | 結果を表示しない |
+| M23 | 作成中の下書きを中断した後、同じ内容を打ち直す | もう一度作る |

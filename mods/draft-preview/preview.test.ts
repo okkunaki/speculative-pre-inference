@@ -251,3 +251,19 @@ test('M22 turning off drops a running draft', async ($, on) => {
   expect(await shows(ui, /回答1/)).toBe(false)
   await ui.unmount()
 })
+
+test('M23 a draft cut short is made again when typed again', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock, { delay: 3000 })
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+
+  await edit($, A, '短い')
+  await clock.advance(1000)
+  await edit($, '短い', A)
+  await clock.advance(1000)
+
+  expect(calls.length).toBe(2)
+})
