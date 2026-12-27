@@ -59,12 +59,13 @@ const isDraftable = (text: string) => {
 type Draft = {
   latest: string
   timer: Timer | undefined
-  running: { draft: string; stop: AbortController } | undefined
+  running: { draft: string; stop: AbortController; hasPart: boolean } | undefined
   tried: string
   shownFor: string
   count: number
   submits: number
   isHeld: boolean
+  isKept: boolean
 }
 
 const cancelTimer = (s: Draft) => {
@@ -93,13 +94,28 @@ const discard = async ($: EngineInterface, s: Draft) => {
   s.tried = ''
   s.shownFor = ''
   s.isHeld = false
+  s.isKept = false
   await update($, shown, () => null)
   await update($, status, () => 'idle')
 }
 
+// The box was emptied without sending. What is on screen may be all that was
+// wanted, so it stays until typing starts again.
+const leave = async ($: EngineInterface, s: Draft) => {
+  cancelTimer(s)
+  if (s.running && !s.running.hasPart) {
+    abort(s)
+  }
+  s.isKept = true
+  await setCount($, s, 0)
+  if (!s.running) {
+    await update($, status, () => 'idle')
+  }
+}
+
 // Makes the draft of `text`, whatever the pause and the cap say about it.
 const make = async ($: EngineInterface, s: Draft, text: string): Promise<void> => {
-  const mine = { draft: text, stop: new AbortController() }
+  const mine = { draft: text, stop: new AbortController(), hasPart: false }
   s.running = mine
   s.tried = text
   await update($, status, () => 'running')
@@ -114,6 +130,7 @@ const make = async ($: EngineInterface, s: Draft, text: string): Promise<void> =
     soFar += piece.text
     const part = visible(soFar)
     if (part && s.running === mine) {
+      mine.hasPart = true
       s.shownFor = ''
       await update($, shown, () => ({ text: part, seconds: null }))
     }
@@ -183,7 +200,7 @@ const start = ($: EngineInterface, s: Draft, work: Promise<void>) => {
 const follow = async ($: EngineInterface, s: Draft, text: string) => {
   s.latest = text
   await update($, chars, () => text.length)
-  if (s.isHeld) {
+  if (s.isHeld || s.isKept) {
     await discard($, s)
   }
   cancelTimer(s)
@@ -203,6 +220,7 @@ export const register: Register = on => {
     count: 0,
     submits: 0,
     isHeld: false,
+    isKept: false,
   }
 
   on('session.start', async ($, e, next) => {
@@ -236,7 +254,7 @@ export const register: Register = on => {
       if (box.text === '') {
         s.latest = ''
         await update($, chars, () => 0)
-        await discard($, s)
+        await leave($, s)
       } else {
         await follow($, s, box.text)
       }
@@ -255,7 +273,7 @@ export const register: Register = on => {
         const seen = s.submits
         $.clock.after(CLEAR_MS, () => {
           if (s.submits === seen && s.latest === '' && !s.isHeld) {
-            void discard($, s)
+            void leave($, s)
           }
         })
       } else {
