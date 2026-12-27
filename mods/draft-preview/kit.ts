@@ -53,3 +53,58 @@ export const edit = ($: Engine, from: string, to: string) =>
     end: from.length,
     inputText: to,
   })
+
+export const submit = ($: Engine, text: string) =>
+  $.prompt.submit({ text, wait: false, origin: { kind: 'composer' } })
+
+export const clearBox = ($: Engine) =>
+  $.prompt.change({ text: '', cursor: 0, origin: { kind: 'clear' } })
+
+export const turnEnds = ($: Engine) =>
+  $.turn.complete({
+    answer: '',
+    durationMs: 0,
+    isAborted: false,
+    turnId: 't1',
+    reason: 'answer',
+  })
+
+type Reply = {
+  text?: string
+  cacheWrite?: number
+  isUnforkable?: boolean
+}
+
+// Stands in for the model. `delay` is on the mocked clock.
+export const model = (
+  on: On,
+  clock: ReturnType<typeof engine>,
+  { delay = 0, reply = (_: number): Reply => ({}) } = {},
+) => {
+  const calls: { prompt: string; effort?: string }[] = []
+  on('model.fork', async (_, e) => {
+    const n = calls.push({ prompt: e.prompt, effort: e.effort })
+    if (delay > 0) {
+      await clock.sleep(delay)
+    }
+    const { text = `回答${n}`, cacheWrite = 0, isUnforkable } = reply(n)
+    if (isUnforkable) {
+      return { value: { isAnswered: false, reason: 'nothing-to-fork' } }
+    }
+
+    return {
+      value: {
+        isAnswered: true,
+        text,
+        usage: {
+          input_tokens: 10,
+          output_tokens: 20,
+          cache_read_input_tokens: 1000,
+          cache_creation_input_tokens: cacheWrite,
+        },
+      },
+    }
+  })
+
+  return calls
+}
