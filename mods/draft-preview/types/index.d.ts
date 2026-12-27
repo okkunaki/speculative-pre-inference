@@ -4,7 +4,6 @@ export type Status =
   | 'idle'
   | 'running'
   | 'skipped'
-  | 'unforkable'
   | 'failed'
   | 'capped'
 

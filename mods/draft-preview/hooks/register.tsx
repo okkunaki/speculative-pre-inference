@@ -2,13 +2,14 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type { Shown, Status } from '../types'
+import { excerpt } from './excerpt'
 
 const PAUSE_MS = 1000
 const CLEAR_MS = 300
 const MIN_CHARS = 10
 const MAX_PER_PROMPT = 20
-const MAX_CACHE_WRITE = 20_000
 const MAX_LINES = 8
+const MODEL = 'haiku'
 
 const isEnabled = atom({ plugin: 'draft-preview', key: 'isEnabled' } as const, false)
 const chars = atom({ plugin: 'draft-preview', key: 'chars' } as const, 0)
@@ -20,19 +21,28 @@ const LABELS: Record<Status, string> = {
   idle: '',
   running: '・生成中',
   skipped: '・回答を作るには情報が足りません',
-  unforkable: '・最初のやり取りの後から作れます',
   failed: '・生成できませんでした',
   capped: `・このプロンプトの上限（${MAX_PER_PROMPT} 回）に達しました。送信すると戻ります`,
 }
 
-const ask = (draft: string) =>
+const ask = (draft: string, past: string) =>
   [
+    ...(past === ''
+      ? []
+      : [
+          'The conversation so far, its most recent part only:',
+          '<conversation>',
+          past,
+          '</conversation>',
+          '',
+        ]),
     'The message inside <draft> is still being typed and has not been sent.',
     'Write a short preview of your answer to it as if it had been sent:',
     'conclusion first, at most 5 lines, in the language of the draft, no preamble.',
     'You cannot use tools now, so answer straight away without deliberating.',
-    'If it is too incomplete to tell what is asked, or answering needs files or',
-    'command output you have not already seen, reply with exactly SKIP.',
+    'If it is too incomplete to tell what is asked, or answering needs files,',
+    'command output or earlier talk that is not given here, reply with exactly',
+    'SKIP.',
     '',
     '<draft>',
     draft,
@@ -54,7 +64,6 @@ type Draft = {
   count: number
   submits: number
   isHeld: boolean
-  effort: 'low' | undefined
 }
 
 const cancelTimer = (s: Draft) => {
@@ -112,8 +121,13 @@ const run = async ($: EngineInterface, s: Draft): Promise<void> => {
   await setCount($, s, s.count + 1)
   await update($, status, () => 'running')
   const startedAt = await $.clock.now()
-  const result = await $.model.fork(
-    { prompt: ask(text), effort: s.effort },
+  const past = excerpt(await $.session.messages())
+  // Replaced or dropped while the conversation was being read.
+  if (s.running !== mine) {
+    return
+  }
+  const result = await $.model.complete(
+    { model: MODEL, prompt: ask(text, past), effort: 'low' },
     { signal: mine.stop.signal },
   )
   if (s.running !== mine) {
@@ -122,24 +136,8 @@ const run = async ($: EngineInterface, s: Draft): Promise<void> => {
   s.running = undefined
 
   if (!result.isAnswered) {
-    if (result.reason === 'nothing-to-fork') {
-      await setCount($, s, s.count - 1)
-      s.tried = ''
-      await update($, status, () => 'unforkable')
-    } else {
-      await update($, status, () => 'failed')
-    }
+    await update($, status, () => 'failed')
   } else {
-    // Where the model takes no effort per message, naming one rewrites the
-    // whole conversation in the cache. Stop naming it once that shows.
-    const written = result.usage.cache_creation_input_tokens
-    if (s.effort && written > MAX_CACHE_WRITE) {
-      s.effort = undefined
-      $.ui.toast(
-        `下書き: キャッシュへの書き込みが ${written} トークン発生したため、effort の指定をやめます`,
-      )
-    }
-
     const answer = result.text.trim()
     if (answer === 'SKIP') {
       s.shownFor = ''
@@ -188,7 +186,6 @@ export const register: Register = on => {
     count: 0,
     submits: 0,
     isHeld: false,
-    effort: 'low',
   }
 
   on('session.start', async ($, e, next) => {
