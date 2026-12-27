@@ -1,10 +1,185 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register, Timer } from 'claude-code'
+
+import type { Shown, Status } from '../types'
+
+const PAUSE_MS = 1000
+const CLEAR_MS = 300
+const MIN_CHARS = 10
+const MAX_PER_PROMPT = 5
+const MAX_CACHE_WRITE = 20_000
+const MAX_LINES = 8
 
 const isEnabled = atom({ plugin: 'draft-preview', key: 'isEnabled' } as const, false)
 const chars = atom({ plugin: 'draft-preview', key: 'chars' } as const, 0)
+const shown = atom({ plugin: 'draft-preview', key: 'shown' } as const, null)
+const status = atom({ plugin: 'draft-preview', key: 'status' } as const, 'idle')
+
+const LABELS: Record<Status, string> = {
+  idle: '',
+  running: '・生成中',
+  skipped: '・回答を作るには情報が足りません',
+  unforkable: '・最初のやり取りの後から作れます',
+  failed: '・生成できませんでした',
+  capped: `・このプロンプトの上限（${MAX_PER_PROMPT} 回）に達しました`,
+}
+
+const ask = (draft: string) =>
+  [
+    'The message inside <draft> is still being typed and has not been sent.',
+    'Write a short preview of your answer to it as if it had been sent:',
+    'conclusion first, at most 5 lines, in the language of the draft, no preamble.',
+    'You cannot use tools now, so answer straight away without deliberating.',
+    'If it is too incomplete to tell what is asked, or answering needs files or',
+    'command output you have not already seen, reply with exactly SKIP.',
+    '',
+    '<draft>',
+    draft,
+    '</draft>',
+  ].join('\n')
+
+const isDraftable = (text: string) => {
+  const t = text.trim()
+
+  return t.length >= MIN_CHARS && !t.startsWith('/') && !t.startsWith('!')
+}
+
+type Draft = {
+  latest: string
+  timer: Timer | undefined
+  running: { draft: string; stop: AbortController } | undefined
+  tried: string
+  shownFor: string
+  count: number
+  submits: number
+  isHeld: boolean
+  effort: 'low' | undefined
+}
+
+const cancelTimer = (s: Draft) => {
+  s.timer?.cancel()
+  s.timer = undefined
+}
+
+const abort = (s: Draft) => {
+  s.running?.stop.abort()
+  s.running = undefined
+}
+
+const discard = async ($: EngineInterface, s: Draft) => {
+  cancelTimer(s)
+  abort(s)
+  s.tried = ''
+  s.shownFor = ''
+  s.isHeld = false
+  await update($, shown, () => null)
+  await update($, status, () => 'idle')
+}
+
+const run = async ($: EngineInterface, s: Draft): Promise<void> => {
+  const text = s.latest
+  if (s.running) {
+    // A draft being typed onwards is still worth finishing.
+    if (text.startsWith(s.running.draft)) {
+      return
+    }
+    abort(s)
+    await update($, status, () => 'idle')
+  }
+  if (!isDraftable(text) || text === s.tried) {
+    return
+  }
+  if (s.count >= MAX_PER_PROMPT) {
+    await update($, status, () => 'capped')
+
+    return
+  }
+
+  const mine = { draft: text, stop: new AbortController() }
+  s.running = mine
+  s.tried = text
+  s.count += 1
+  await update($, status, () => 'running')
+  const startedAt = await $.clock.now()
+  const result = await $.model.fork(
+    { prompt: ask(text), effort: s.effort },
+    { signal: mine.stop.signal },
+  )
+  if (s.running !== mine) {
+    return
+  }
+  s.running = undefined
+
+  if (!result.isAnswered) {
+    if (result.reason === 'nothing-to-fork') {
+      s.count -= 1
+      s.tried = ''
+      await update($, status, () => 'unforkable')
+    } else {
+      await update($, status, () => 'failed')
+    }
+  } else {
+    // Where the model takes no effort per message, naming one rewrites the
+    // whole conversation in the cache. Stop naming it once that shows.
+    const written = result.usage.cache_creation_input_tokens
+    if (s.effort && written > MAX_CACHE_WRITE) {
+      s.effort = undefined
+      $.ui.toast(
+        `下書き: キャッシュへの書き込みが ${written} トークン発生したため、effort の指定をやめます`,
+      )
+    }
+
+    const answer = result.text.trim()
+    if (answer === 'SKIP') {
+      s.shownFor = ''
+      await update($, shown, () => null)
+      await update($, status, () => 'skipped')
+    } else {
+      const next: Shown = {
+        text: answer,
+        seconds: ((await $.clock.now()) - startedAt) / 1000,
+      }
+      s.shownFor = mine.draft
+      await update($, shown, () => next)
+      await update($, status, () => 'idle')
+    }
+  }
+
+  // Typing may have gone on meanwhile and already paused: draft the newest.
+  if (!s.timer && !s.isHeld && s.latest !== mine.draft) {
+    await run($, s)
+  }
+}
+
+const follow = async ($: EngineInterface, s: Draft, text: string) => {
+  s.latest = text
+  await update($, chars, () => text.length)
+  if (s.isHeld) {
+    await discard($, s)
+  }
+  cancelTimer(s)
+  s.timer = $.clock.after(PAUSE_MS, () => {
+    s.timer = undefined
+    run($, s).catch(() => {
+      s.running = undefined
+      void update($, status, () => 'failed')
+    })
+  })
+}
 
 export const register: Register = on => {
+  const s: Draft = {
+    latest: '',
+    timer: undefined,
+    running: undefined,
+    tried: '',
+    shownFor: '',
+    count: 0,
+    submits: 0,
+    isHeld: false,
+    effort: 'low',
+  }
+
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'draft',
@@ -18,6 +193,9 @@ export const register: Register = on => {
     const arg = e.args.trim()
     if (arg === 'on' || arg === 'off') {
       await update($, isEnabled, () => arg === 'on')
+      if (arg === 'off') {
+        await discard($, s)
+      }
     }
 
     return {
@@ -30,7 +208,13 @@ export const register: Register = on => {
   on('prompt.edit', async ($, e, next) => {
     const box = await next(e)
     if (await read($, isEnabled)) {
-      await update($, chars, () => box.text.length)
+      if (box.text === '') {
+        s.latest = ''
+        await update($, chars, () => 0)
+        await discard($, s)
+      } else {
+        await follow($, s, box.text)
+      }
     }
 
     return box
@@ -38,7 +222,56 @@ export const register: Register = on => {
 
   on('prompt.change', async ($, e, next) => {
     if (await read($, isEnabled)) {
-      await update($, chars, () => e.text.length)
+      if (e.origin.kind === 'clear' && e.text === '') {
+        // A submit empties the box too, so wait to see whether one follows.
+        s.latest = ''
+        cancelTimer(s)
+        await update($, chars, () => 0)
+        const seen = s.submits
+        $.clock.after(CLEAR_MS, () => {
+          if (s.submits === seen && s.latest === '' && !s.isHeld) {
+            void discard($, s)
+          }
+        })
+      } else {
+        await follow($, s, e.text)
+      }
+    }
+
+    return next(e)
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    if (e.origin.kind === 'composer' && !e.command && (await read($, isEnabled))) {
+      const sent = e.text.trim()
+      const isShown = s.shownFor !== '' && s.shownFor.trim() === sent
+      const isComing = s.running?.draft.trim() === sent
+      s.submits += 1
+      s.count = 0
+      s.latest = ''
+      cancelTimer(s)
+
+      // A draft made from exactly what was sent stays up until the real answer.
+      if (isShown || isComing) {
+        s.isHeld = true
+        if (!isComing) {
+          abort(s)
+          await update($, status, () => 'idle')
+        }
+        if (!isShown) {
+          await update($, shown, () => null)
+        }
+      } else {
+        await discard($, s)
+      }
+    }
+
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    if (!e.agentId && s.isHeld) {
+      await discard($, s)
     }
 
     return next(e)
@@ -49,8 +282,29 @@ export const register: Register = on => {
       return next(e)
     }
 
-    const { Text } = $.ui.resolve(e)
+    const draft = await read($, shown)
+    const state = await read($, status)
+    const room = Math.max(1, Math.min(MAX_LINES, e.props.maxRows - 1))
+    const lines = (draft?.text.split('\n') ?? [])
+      .filter(line => line.trim() !== '')
+      .slice(0, room)
+    const made =
+      draft && state === 'idle'
+        ? `・${draft.seconds.toFixed(1)} 秒で生成（実際の回答とは違うことがあります）`
+        : ''
 
-    return <Text dimColor>下書き（入力 {await read($, chars)} 文字）</Text>
+    const { Box, Text } = $.ui.resolve(e)
+
+    return (
+      <Box flexDirection="column">
+        <Text dimColor>
+          下書き（入力 {await read($, chars)} 文字）{LABELS[state]}
+          {made}
+        </Text>
+        {lines.map(line => (
+          <Text>{line}</Text>
+        ))}
+      </Box>
+    )
   })
 }
