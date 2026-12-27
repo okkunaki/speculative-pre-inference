@@ -52,6 +52,8 @@ claude --plugin-dir mods/draft-preview       # 読み込んで起動
 - `$` はファイル直下で宣言した関数にしか渡せない。
 - `$.state` のキーは `types/index.d.ts` の `interface PluginState` に直接書く。型の別名にすると `validate` が通らない。
 - `.claude-plugin/types/` は読み込み時に生成される。型チェックは `tsc -p mods/draft-preview`。
+- `register.tsx` が流れを持ち、`excerpt.ts`(会話の抜粋)と `stream.ts`(途中の返答の表示判定)は純粋な関数。
+- テストの代役では `$.model.stream` が 1 回分にまとめて届く。分割して表示される動きは実機で確かめる。
 
 ## llama-server の前提
 
