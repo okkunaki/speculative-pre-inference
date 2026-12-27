@@ -18,8 +18,20 @@ export const BAND = {
 } as const
 
 // Stands in for the engine: nothing else sits beneath the mod in a test.
-export const engine = (on: On) => {
+export const engine = (on: On, stored: Record<string, unknown> = {}) => {
   const clock = mock.clock(on)
+  mock.store(on, stored)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.step', async function* (_, e) {
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer: '本物の回答',
+      toolUses: [],
+      stopReason: 'end_turn' as const,
+      usage: null,
+    }
+  })
   on('command.register', () => ({ value: { command: 'draft' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('prompt.edit', (_, e) => ({
@@ -142,4 +154,37 @@ export const model = (
   })
 
   return calls
+}
+
+// Stands in for the person at the dialog; `choose` undefined dismisses it.
+export const asks = (on: On, choose?: string) => {
+  const asked: { question: string; labels: string[] }[] = []
+  on('tool.call', { tool: 'AskUserQuestion' }, (_, e: any) => {
+    const questions = e.questions ?? e.input.questions
+    const [{ question, options }] = questions
+    asked.push({ question, labels: options.map((o: { label: string }) => o.label) })
+
+    return choose === undefined
+      ? { deny: 'dismissed' }
+      : { result: { questions, answers: { [question]: choose } } }
+  })
+
+  return asked
+}
+
+export const turnStarts = ($: Engine, text: string, turnId = 't1') =>
+  $.turn.start({ text, turnId })
+
+export const step = async ($: Engine, turnId = 't1', index = 0, agentId?: string) => {
+  const stream = $.turn.step({ turnId, index, agentId, model: 'sonnet', messageCount: 1 })
+  let shown = ''
+  let item = await stream.next()
+  while (!item.done) {
+    if (item.value.kind === 'text') {
+      shown += item.value.text
+    }
+    item = await stream.next()
+  }
+
+  return { shown, answer: item.value.answer }
 }
