@@ -1,0 +1,6 @@
+{
+  "name": "draft-preview",
+  "version": "0.1.0",
+  "description": "Preview a draft answer above the prompt while you are still typing",
+  "types": "./types/index.d.ts"
+}
