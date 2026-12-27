@@ -122,10 +122,6 @@ const run = async ($: EngineInterface, s: Draft): Promise<void> => {
   await update($, status, () => 'running')
   const startedAt = await $.clock.now()
   const past = excerpt(await $.session.messages())
-  // Replaced or dropped while the conversation was being read.
-  if (s.running !== mine) {
-    return
-  }
   const result = await $.model.complete(
     { model: MODEL, prompt: ask(text, past), effort: 'low' },
     { signal: mine.stop.signal },
