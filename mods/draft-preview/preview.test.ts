@@ -186,7 +186,7 @@ test('M18 submitting the drafted text keeps the draft for the turn', async ($, o
   await ui.unmount()
 })
 
-test('M19 emptying the box without submitting drops the draft', async ($, on) => {
+test('M19 emptying the box keeps the draft and starts the count over', async ($, on) => {
   const clock = engine(on)
   model(on, clock)
   await start($)
@@ -198,7 +198,8 @@ test('M19 emptying the box without submitting drops the draft', async ($, on) =>
   await clearBox($)
   await clock.advance(1000)
 
-  expect(await shows(ui, /回答1/)).toBe(false)
+  expect(await shows(ui, /回答1/)).toBe(true)
+  expect(await shows(ui, /下書き 0\/20/)).toBe(true)
   await ui.unmount()
 })
 
@@ -527,5 +528,80 @@ test('M62 a turn that ends before the send draft arrives drops it', async ($, on
 
   expect(calls[0]?.signal.aborted).toBe(true)
   expect(await shows(ui, /回答1/)).toBe(false)
+  await ui.unmount()
+})
+
+test('M70 emptying the box cuts a draft that has nothing to show', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock, { delay: 3000 })
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+
+  await edit($, A, '')
+  await clock.advance(5000)
+  const ui = await $.ui.mount(BAND)
+
+  expect(calls[0]?.signal.aborted).toBe(true)
+  expect(await shows(ui, /回答1/)).toBe(false)
+  expect(await shows(ui, /生成中/)).toBe(false)
+  await ui.unmount()
+})
+
+test('M71 typing again drops the draft left by emptying the box', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock)
+  await start($)
+  await draft($, 'on')
+  const ui = await $.ui.mount(BAND)
+  await edit($, '', A)
+  await clock.advance(1000)
+  await edit($, A, '')
+  expect(await shows(ui, /回答1/)).toBe(true)
+
+  await edit($, '', 'つぎ')
+  expect(await shows(ui, /回答1/)).toBe(false)
+
+  // The text that was drafted before is drafted anew.
+  await edit($, 'つぎ', A)
+  await clock.advance(1000)
+  expect(calls.length).toBe(2)
+  await ui.unmount()
+})
+
+test('M72 /draft off drops the draft left by emptying the box', async ($, on) => {
+  const clock = engine(on)
+  model(on, clock)
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+  await edit($, A, '')
+
+  await draft($, 'off')
+  await draft($, 'on')
+  const ui = await $.ui.mount(BAND)
+
+  expect(await shows(ui, /回答1/)).toBe(false)
+  await ui.unmount()
+})
+
+test('M73 emptying a box that reached the cap takes the notice away', async ($, on) => {
+  const clock = engine(on)
+  model(on, clock)
+  await start($)
+  await draft($, 'on')
+  let box = ''
+  for (let i = 1; i <= 21; i++) {
+    await edit($, box, `${A}${i}`)
+    box = `${A}${i}`
+    await clock.advance(1000)
+  }
+
+  await edit($, box, '')
+  const ui = await $.ui.mount(BAND)
+
+  expect(await shows(ui, /上限/)).toBe(false)
   await ui.unmount()
 })
