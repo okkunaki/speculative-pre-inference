@@ -6,7 +6,7 @@ import type { Shown, Status } from '../types'
 const PAUSE_MS = 1000
 const CLEAR_MS = 300
 const MIN_CHARS = 10
-const MAX_PER_PROMPT = 10
+const MAX_PER_PROMPT = 20
 const MAX_CACHE_WRITE = 20_000
 const MAX_LINES = 8
 
