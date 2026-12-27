@@ -136,28 +136,28 @@ test('M16 a draft that diverged is replaced', async ($, on) => {
   await ui.unmount()
 })
 
-test('M17 one prompt gets five drafts at most', async ($, on) => {
+test('M17 one prompt gets ten drafts at most', async ($, on) => {
   const clock = engine(on)
   const calls = model(on, clock)
   await start($)
   await draft($, 'on')
 
   let box = ''
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 11; i++) {
     await edit($, box, `${A}${i}`)
     box = `${A}${i}`
     await clock.advance(1000)
   }
-  expect(calls.length).toBe(5)
+  expect(calls.length).toBe(10)
   const ui = await $.ui.mount(BAND)
-  expect(await shows(ui, /上限（5 回）/)).toBe(true)
+  expect(await shows(ui, /上限（10 回）に達しました。送信すると戻ります/)).toBe(true)
   await ui.unmount()
 
   await submit($, box)
   await edit($, '', B)
   await clock.advance(1000)
 
-  expect(calls.length).toBe(6)
+  expect(calls.length).toBe(11)
 })
 
 test('M18 submitting the drafted text keeps the draft for the turn', async ($, on) => {
@@ -235,13 +235,13 @@ test('M21 before the first turn the band says why', async ($, on) => {
   expect(await shows(ui, /最初のやり取りの後/)).toBe(true)
 
   let box = A
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 11; i++) {
     await edit($, box, `${B}${i}`)
     box = `${B}${i}`
     await clock.advance(1000)
   }
 
-  expect(calls.length).toBe(6)
+  expect(calls.length).toBe(11)
   await ui.unmount()
 })
 
@@ -432,7 +432,7 @@ test('M33 commands and notifications leave the count alone', async ($, on) => {
   await start($)
   await draft($, 'on')
   let box = ''
-  for (let i = 1; i <= 5; i++) {
+  for (let i = 1; i <= 10; i++) {
     await edit($, box, `${A}${i}`)
     box = `${A}${i}`
     await clock.advance(1000)
@@ -445,5 +445,25 @@ test('M33 commands and notifications leave the count alone', async ($, on) => {
     await clock.advance(1000)
   }
 
-  expect(calls.length).toBe(5)
+  expect(calls.length).toBe(10)
+})
+
+test('M34 the band counts the drafts made for this prompt', async ($, on) => {
+  const clock = engine(on)
+  model(on, clock)
+  await start($)
+  await draft($, 'on')
+  const ui = await $.ui.mount(BAND)
+  expect(await shows(ui, /下書き 0\/10/)).toBe(true)
+
+  await edit($, '', A)
+  await clock.advance(1000)
+  expect(await shows(ui, /下書き 1\/10/)).toBe(true)
+  await edit($, A, B)
+  await clock.advance(1000)
+  expect(await shows(ui, /下書き 2\/10/)).toBe(true)
+  await submit($, B)
+
+  expect(await shows(ui, /下書き 0\/10/)).toBe(true)
+  await ui.unmount()
 })
