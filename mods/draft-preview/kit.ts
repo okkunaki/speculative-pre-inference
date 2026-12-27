@@ -57,11 +57,27 @@ export const edit = ($: Engine, from: string, to: string) =>
 export const submit = ($: Engine, text: string) =>
   $.prompt.submit({ text, wait: false, origin: { kind: 'composer' } })
 
+export const submitCommand = ($: Engine, name: string) =>
+  $.prompt.submit({
+    text: `/${name}`,
+    wait: false,
+    origin: { kind: 'composer' },
+    command: { name, args: '' },
+  })
+
+export const submitNotification = ($: Engine) =>
+  $.prompt.submit({
+    text: 'background task finished',
+    wait: false,
+    origin: { kind: 'task-notification' },
+  })
+
 export const clearBox = ($: Engine) =>
   $.prompt.change({ text: '', cursor: 0, origin: { kind: 'clear' } })
 
-export const turnEnds = ($: Engine) =>
+export const turnEnds = ($: Engine, agentId?: string) =>
   $.turn.complete({
+    agentId,
     answer: '',
     durationMs: 0,
     isAborted: false,
@@ -73,6 +89,7 @@ type Reply = {
   text?: string
   cacheWrite?: number
   isUnforkable?: boolean
+  isError?: boolean
 }
 
 // Stands in for the model. `delay` is on the mocked clock.
@@ -81,13 +98,20 @@ export const model = (
   clock: ReturnType<typeof engine>,
   { delay = 0, reply = (_: number): Reply => ({}) } = {},
 ) => {
-  const calls: { prompt: string; effort?: string }[] = []
-  on('model.fork', async (_, e) => {
-    const n = calls.push({ prompt: e.prompt, effort: e.effort })
+  const calls: { prompt: string; effort?: string; signal: AbortSignal }[] = []
+  on('model.fork', async (_, e, next) => {
+    const n = calls.push({
+      prompt: e.prompt,
+      effort: e.effort,
+      signal: next.signal,
+    })
     if (delay > 0) {
       await clock.sleep(delay)
     }
-    const { text = `回答${n}`, cacheWrite = 0, isUnforkable } = reply(n)
+    const { text = `回答${n}`, cacheWrite = 0, isUnforkable, isError } = reply(n)
+    if (isError) {
+      return { value: { isAnswered: false, reason: 'api-error' } }
+    }
     if (isUnforkable) {
       return { value: { isAnswered: false, reason: 'nothing-to-fork' } }
     }

@@ -10,6 +10,8 @@ import {
   model,
   start,
   submit,
+  submitCommand,
+  submitNotification,
   turnEnds,
 } from './kit'
 
@@ -42,7 +44,12 @@ test('M11 short drafts and commands are not drafted', async ($, on) => {
   await start($)
   await draft($, 'on')
 
-  for (const text of ['こんにちは', '/compact を今すぐ実行', '!git status --short']) {
+  for (const text of [
+    'こんにちは',
+    '          短い          ',
+    '/compact を今すぐ実行',
+    '!git status --short',
+  ]) {
     await edit($, '', text)
     await clock.advance(2000)
   }
@@ -142,6 +149,9 @@ test('M17 one prompt gets five drafts at most', async ($, on) => {
     await clock.advance(1000)
   }
   expect(calls.length).toBe(5)
+  const ui = await $.ui.mount(BAND)
+  expect(await shows(ui, /上限（5 回）/)).toBe(true)
+  await ui.unmount()
 
   await submit($, box)
   await edit($, '', B)
@@ -266,4 +276,174 @@ test('M23 a draft cut short is made again when typed again', async ($, on) => {
   await clock.advance(1000)
 
   expect(calls.length).toBe(2)
+})
+
+test('M24 the band yields to a survey', async ($, on) => {
+  engine(on)
+  await start($)
+  await draft($, 'on')
+
+  const ui = await $.ui.mount({
+    ...BAND,
+    props: { ...BAND.props, hasSurvey: true },
+  })
+
+  expect(await shows(ui, /下書き/)).toBe(false)
+  await ui.unmount()
+})
+
+test('M25 a long draft is cut to the room there is', async ($, on) => {
+  const clock = engine(on)
+  const long = Array.from({ length: 12 }, (_, i) => `行${i + 1}。`).join('\n')
+  model(on, clock, { reply: () => ({ text: long }) })
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+
+  const tall = await $.ui.mount(BAND)
+  expect(await shows(tall, /行8。/)).toBe(true)
+  expect(await shows(tall, /行9。/)).toBe(false)
+  await tall.unmount()
+
+  const low = await $.ui.mount({
+    ...BAND,
+    props: { ...BAND.props, maxRows: 4 },
+  })
+  expect(await shows(low, /行3。/)).toBe(true)
+  expect(await shows(low, /行4。/)).toBe(false)
+  await low.unmount()
+})
+
+test('M26 a draft that is replaced has its request cut', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock, { delay: 3000 })
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+  expect(calls[0]?.signal.aborted).toBe(false)
+
+  await edit($, A, B)
+  await clock.advance(1000)
+
+  expect(calls[0]?.signal.aborted).toBe(true)
+})
+
+test('M27 the same text is not drafted twice', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock)
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+
+  await edit($, A, `${A}ね`)
+  await edit($, `${A}ね`, A)
+  await clock.advance(1000)
+
+  expect(calls.length).toBe(1)
+})
+
+test('M28 a failed request is said on the band', async ($, on) => {
+  const clock = engine(on)
+  model(on, clock, { reply: () => ({ isError: true }) })
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+
+  const ui = await $.ui.mount(BAND)
+
+  expect(await shows(ui, /生成できませんでした/)).toBe(true)
+  await ui.unmount()
+})
+
+test('M29 a draft still on its way at submit is shown', async ($, on) => {
+  const clock = engine(on)
+  model(on, clock, { delay: 3000 })
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+
+  await submit($, A)
+  await clearBox($)
+  await clock.advance(3000)
+  const ui = await $.ui.mount(BAND)
+
+  expect(await shows(ui, /回答1/)).toBe(true)
+  await ui.unmount()
+})
+
+test('M30 the end of a subagent turn leaves the draft', async ($, on) => {
+  const clock = engine(on)
+  model(on, clock)
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+  await submit($, A)
+
+  await turnEnds($, 'agent-1')
+  const ui = await $.ui.mount(BAND)
+
+  expect(await shows(ui, /回答1/)).toBe(true)
+  await ui.unmount()
+})
+
+test('M31 typing the next prompt drops the kept draft', async ($, on) => {
+  const clock = engine(on)
+  model(on, clock)
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+  await submit($, A)
+
+  await edit($, '', 'つぎ')
+  const ui = await $.ui.mount(BAND)
+
+  expect(await shows(ui, /回答1/)).toBe(false)
+  await ui.unmount()
+})
+
+test('M32 the box may empty just before the submit arrives', async ($, on) => {
+  const clock = engine(on)
+  model(on, clock)
+  await start($)
+  await draft($, 'on')
+  await edit($, '', A)
+  await clock.advance(1000)
+
+  await clearBox($)
+  await clock.advance(100)
+  await submit($, A)
+  await clock.advance(1000)
+  const ui = await $.ui.mount(BAND)
+
+  expect(await shows(ui, /回答1/)).toBe(true)
+  await ui.unmount()
+})
+
+test('M33 commands and notifications leave the count alone', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock)
+  await start($)
+  await draft($, 'on')
+  let box = ''
+  for (let i = 1; i <= 5; i++) {
+    await edit($, box, `${A}${i}`)
+    box = `${A}${i}`
+    await clock.advance(1000)
+  }
+
+  for (const send of [() => submitCommand($, 'status'), () => submitNotification($)]) {
+    await send()
+    await edit($, box, `${box}。`)
+    box = `${box}。`
+    await clock.advance(1000)
+  }
+
+  expect(calls.length).toBe(5)
 })
