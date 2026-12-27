@@ -118,6 +118,8 @@ claude --plugin-dir /path/to/speculative-pre-inference/mods/draft-preview
 
 仕様は [設計 09](docs/design/09-draft-timing.md) と [設計 08](docs/design/08-draft-preview.md) にあります。
 
+開発者と Claude Code がどんな議論と判断を経てこの mod を作ったかは、[下書き mod の開発の記録](docs/mod-development-log.md) にあります。
+
 ## 開発
 
 テスト駆動で進めます。手順は [docs/development-process.md](docs/development-process.md) を参照してください。
