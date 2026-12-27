@@ -81,7 +81,7 @@ claude --plugin-dir /path/to/speculative-pre-inference/mods/draft-preview
 | `/draft off` | 下書きを止める |
 | `/draft keep on` | 下書きをそのまま回答にできるようにする（次の起動にも引き継ぐ） |
 | `/draft keep off` | Enter では常に本物の回答を作る（初期状態） |
-| `/draft` | 現在の状態を表示する |
+| `/draft` | 現在の状態と、コマンドの一覧を表示する |
 
 ### 動き
 

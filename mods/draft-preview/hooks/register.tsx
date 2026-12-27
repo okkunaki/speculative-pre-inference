@@ -22,6 +22,13 @@ const used = atom({ plugin: 'draft-preview', key: 'used' } as const, 0)
 const shown = atom({ plugin: 'draft-preview', key: 'shown' } as const, null)
 const status = atom({ plugin: 'draft-preview', key: 'status' } as const, 'idle')
 
+const USAGE = [
+  '/draft on        下書きを表示する',
+  '/draft off       下書きを止める',
+  '/draft keep on   送信時に、下書きを回答にするか選べるようにする',
+  '/draft keep off  Enter では常に本物の回答を作る',
+].join('\n')
+
 const LABELS: Record<Status, string> = {
   idle: '',
   running: '・生成中',
@@ -263,6 +270,14 @@ export const register: Register = on => {
     }
     if (arg === 'keep on' || arg === 'keep off') {
       await $.store.set(KEEP, arg === 'keep on')
+    }
+
+    // Anything that changes nothing asks what there is.
+    if (!['on', 'off', 'keep on', 'keep off'].includes(arg)) {
+      const state = `下書き: ${(await read($, isEnabled)) ? 'on' : 'off'}`
+      const kept = `keep: ${(await isKeepOn($)) ? 'on' : 'off'}`
+
+      return { text: `${state} ／ ${kept}\n\n${USAGE}` }
     }
 
     const preview = (await read($, isEnabled))
