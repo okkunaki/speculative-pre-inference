@@ -97,29 +97,11 @@ const discard = async ($: EngineInterface, s: Draft) => {
   await update($, status, () => 'idle')
 }
 
-const run = async ($: EngineInterface, s: Draft): Promise<void> => {
-  const text = s.latest
-  if (s.running) {
-    // A draft being typed onwards is still worth finishing.
-    if (text.startsWith(s.running.draft)) {
-      return
-    }
-    abort(s)
-    await update($, status, () => 'idle')
-  }
-  if (!isDraftable(text) || text === s.tried) {
-    return
-  }
-  if (s.count >= MAX_PER_PROMPT) {
-    await update($, status, () => 'capped')
-
-    return
-  }
-
+// Makes the draft of `text`, whatever the pause and the cap say about it.
+const make = async ($: EngineInterface, s: Draft, text: string): Promise<void> => {
   const mine = { draft: text, stop: new AbortController() }
   s.running = mine
   s.tried = text
-  await setCount($, s, s.count + 1)
   await update($, status, () => 'running')
   const startedAt = await $.clock.now()
   const past = excerpt(await $.session.messages())
@@ -132,7 +114,7 @@ const run = async ($: EngineInterface, s: Draft): Promise<void> => {
     soFar += piece.text
     const part = visible(soFar)
     if (part && s.running === mine) {
-      s.shownFor = mine.draft
+      s.shownFor = ''
       await update($, shown, () => ({ text: part, seconds: null }))
     }
   }
@@ -167,6 +149,37 @@ const run = async ($: EngineInterface, s: Draft): Promise<void> => {
   }
 }
 
+const run = async ($: EngineInterface, s: Draft): Promise<void> => {
+  const text = s.latest
+  if (s.running) {
+    // A draft being typed onwards is still worth finishing.
+    if (text.startsWith(s.running.draft)) {
+      return
+    }
+    abort(s)
+    await update($, status, () => 'idle')
+  }
+  if (!isDraftable(text) || text === s.tried) {
+    return
+  }
+  if (s.count >= MAX_PER_PROMPT) {
+    await update($, status, () => 'capped')
+
+    return
+  }
+
+  await setCount($, s, s.count + 1)
+  await make($, s, text)
+}
+
+// Nobody awaits a draft, so a failure of one ends on the band.
+const start = ($: EngineInterface, s: Draft, work: Promise<void>) => {
+  work.catch(() => {
+    s.running = undefined
+    void update($, status, () => 'failed')
+  })
+}
+
 const follow = async ($: EngineInterface, s: Draft, text: string) => {
   s.latest = text
   await update($, chars, () => text.length)
@@ -176,10 +189,7 @@ const follow = async ($: EngineInterface, s: Draft, text: string) => {
   cancelTimer(s)
   s.timer = $.clock.after(PAUSE_MS, () => {
     s.timer = undefined
-    run($, s).catch(() => {
-      s.running = undefined
-      void update($, status, () => 'failed')
-    })
+    start($, s, run($, s))
   })
 }
 
@@ -274,10 +284,17 @@ export const register: Register = on => {
           await update($, status, () => 'idle')
         }
         if (!isShown) {
-          await update($, shown, () => null)
+          // Part of the draft on its way may be up already, and stays.
+          await update($, shown, was => (was?.seconds === null ? was : null))
         }
       } else {
         await discard($, s)
+        // Nothing was drafted from this: draft it beside the real answer. A
+        // turn that is still running would take the draft away as it ends.
+        if (!e.turnId && isDraftable(e.text)) {
+          s.isHeld = true
+          start($, s, make($, s, e.text))
+        }
       }
     }
 
