@@ -1,6 +1,6 @@
 # 引き継ぎ（2026-12-28）
 
-[設計 09](design/09-draft-timing.md) の実装は終わった。ブランチは `develop`。
+[設計 09](design/09-draft-timing.md) の実装は終わった。ブランチは `main`。
 
 ## 次にすること
 
