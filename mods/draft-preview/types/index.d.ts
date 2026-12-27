@@ -13,6 +13,7 @@ declare module 'claude-code' {
     'draft-preview': {
       isEnabled: boolean
       chars: number
+      used: number
       shown: Shown | null
       status: Status
     }

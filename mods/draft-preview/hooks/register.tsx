@@ -6,12 +6,13 @@ import type { Shown, Status } from '../types'
 const PAUSE_MS = 1000
 const CLEAR_MS = 300
 const MIN_CHARS = 10
-const MAX_PER_PROMPT = 5
+const MAX_PER_PROMPT = 10
 const MAX_CACHE_WRITE = 20_000
 const MAX_LINES = 8
 
 const isEnabled = atom({ plugin: 'draft-preview', key: 'isEnabled' } as const, false)
 const chars = atom({ plugin: 'draft-preview', key: 'chars' } as const, 0)
+const used = atom({ plugin: 'draft-preview', key: 'used' } as const, 0)
 const shown = atom({ plugin: 'draft-preview', key: 'shown' } as const, null)
 const status = atom({ plugin: 'draft-preview', key: 'status' } as const, 'idle')
 
@@ -21,7 +22,7 @@ const LABELS: Record<Status, string> = {
   skipped: '・回答を作るには情報が足りません',
   unforkable: '・最初のやり取りの後から作れます',
   failed: '・生成できませんでした',
-  capped: `・このプロンプトの上限（${MAX_PER_PROMPT} 回）に達しました`,
+  capped: `・このプロンプトの上限（${MAX_PER_PROMPT} 回）に達しました。送信すると戻ります`,
 }
 
 const ask = (draft: string) =>
@@ -59,6 +60,12 @@ type Draft = {
 const cancelTimer = (s: Draft) => {
   s.timer?.cancel()
   s.timer = undefined
+}
+
+// The band reads the count, so it is kept in state as well.
+const setCount = async ($: EngineInterface, s: Draft, count: number) => {
+  s.count = count
+  await update($, used, () => count)
 }
 
 const abort = (s: Draft) => {
@@ -102,7 +109,7 @@ const run = async ($: EngineInterface, s: Draft): Promise<void> => {
   const mine = { draft: text, stop: new AbortController() }
   s.running = mine
   s.tried = text
-  s.count += 1
+  await setCount($, s, s.count + 1)
   await update($, status, () => 'running')
   const startedAt = await $.clock.now()
   const result = await $.model.fork(
@@ -116,7 +123,7 @@ const run = async ($: EngineInterface, s: Draft): Promise<void> => {
 
   if (!result.isAnswered) {
     if (result.reason === 'nothing-to-fork') {
-      s.count -= 1
+      await setCount($, s, s.count - 1)
       s.tried = ''
       await update($, status, () => 'unforkable')
     } else {
@@ -251,7 +258,7 @@ export const register: Register = on => {
       const isShown = s.shownFor !== '' && s.shownFor.trim() === sent
       const isComing = s.running?.draft.trim() === sent
       s.submits += 1
-      s.count = 0
+      await setCount($, s, 0)
       s.latest = ''
       cancelTimer(s)
 
@@ -302,7 +309,8 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         <Text dimColor>
-          下書き（入力 {await read($, chars)} 文字）{LABELS[state]}
+          下書き {await read($, used)}/{MAX_PER_PROMPT}（入力 {await read($, chars)} 文字）
+          {LABELS[state]}
           {made}
         </Text>
         {lines.map(line => (
