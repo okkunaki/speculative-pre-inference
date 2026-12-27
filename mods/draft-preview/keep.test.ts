@@ -37,7 +37,7 @@ test('M80 keep is set apart from on and off, and both are said', async ($, on) =
   engine(on)
   await start($)
 
-  expect((await draft($, '')).text).toMatch(/下書きは off[\s\S]*keep は off/)
+  expect((await draft($, '')).text).toMatch(/下書き: off ／ keep: off/)
   expect((await draft($, 'keep on')).text).toMatch(/下書きは off[\s\S]*keep は on/)
   expect((await draft($, 'on')).text).toMatch(/下書きは on[\s\S]*keep は on/)
   expect((await draft($, 'keep off')).text).toMatch(/下書きは on[\s\S]*keep は off/)

@@ -54,3 +54,36 @@ test('M04 the length follows a change that is not an edit', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /10 文字/ })).toBeDefined()
   await ui.unmount()
 })
+
+test('M05 /draft alone lists the commands with what each does', async ($, on) => {
+  engine(on)
+  await start($)
+
+  const { text } = await draft($, '')
+  expect(text).toBe(
+    [
+      '下書き: off ／ keep: off',
+      '',
+      '/draft on        下書きを表示する',
+      '/draft off       下書きを止める',
+      '/draft keep on   送信時に、下書きを回答にするか選べるようにする',
+      '/draft keep off  Enter では常に本物の回答を作る',
+    ].join('\n'),
+  )
+
+  await draft($, 'on')
+  await draft($, 'keep on')
+
+  expect((await draft($, '')).text).toMatch(/^下書き: on ／ keep: on\n/)
+  expect((await draft($, 'help')).text).toMatch(/\/draft keep off /)
+})
+
+test('M06 a command that changes a setting answers without the list', async ($, on) => {
+  engine(on)
+  await start($)
+
+  for (const args of ['on', 'keep on', 'keep off', 'off']) {
+    expect((await draft($, args)).text).not.toMatch(/\/draft keep /)
+  }
+})
+
