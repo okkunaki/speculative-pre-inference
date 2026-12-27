@@ -83,6 +83,17 @@ claude --plugin-dir /path/to/speculative-pre-inference/mods/draft-preview
 | `/draft keep off` | Enter では常に本物の回答を作る（初期状態） |
 | `/draft` | 現在の状態と、コマンドの一覧を表示する |
 
+コマンドの一覧と効果は、mod を読み込んだセッションの入力欄で、引数を付けずに `/draft` を実行すると確認できます。`/draft on` の前でも実行でき、下書きは作らないので利用枠を使いません。
+
+```text
+下書き: off ／ keep: off
+
+/draft on        下書きを表示する
+/draft off       下書きを止める
+/draft keep on   送信時に、下書きを回答にするか選べるようにする
+/draft keep off  Enter では常に本物の回答を作る
+```
+
 ### 動き
 
 下書きは Haiku に、直近の会話（最大 2 万文字）と入力中の文章を渡して作り、書いた順に表示します。
