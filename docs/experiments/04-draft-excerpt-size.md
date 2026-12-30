@@ -21,7 +21,7 @@
 
 - 会話は実験用に作った合成データ（架空の貸し会議室予約システム）。日本語の文字（かなと漢字）は large の約 29%。
 - 抜粋の関数、依頼文、表示の判定は、`mods/draft-preview/` のものを複製して使った。
-- 使い捨ての mod から `$.model.stream` を呼び、`claude -p --no-session-persistence` で実行した。
+- 測定用の mod から `$.model.stream` を呼び、`claude -p --no-session-persistence` で実行した。コードと生データは [04-draft-excerpt-size/](04-draft-excerpt-size/README.md) にある。
 - 5 問を 2 条件で各 2 回、計 20 回。順番に呼び、small と large の先後は問いと回で入れ替えた。
 - 秒数は呼び出しの開始から測った。入力停止の 1 秒、抜粋の作成、画面への表示は含まない。
 
