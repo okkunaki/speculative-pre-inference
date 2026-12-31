@@ -62,19 +62,21 @@ test('M05 /draft alone lists the commands with what each does', async ($, on) =>
   const { text } = await draft($, '')
   expect(text).toBe(
     [
-      '下書き: off ／ keep: off',
+      '下書き: off ／ keep: off ／ time: off',
       '',
       '/draft on        下書きを表示する',
       '/draft off       下書きを止める',
       '/draft keep on   送信時に、下書きを回答にするか選べるようにする',
       '/draft keep off  Enter では常に本物の回答を作る',
+      '/draft time on   送信ごとに入力の時間を記録する',
+      '/draft time off  記録を止める',
     ].join('\n'),
   )
 
   await draft($, 'on')
   await draft($, 'keep on')
 
-  expect((await draft($, '')).text).toMatch(/^下書き: on ／ keep: on\n/)
+  expect((await draft($, '')).text).toMatch(/^下書き: on ／ keep: on ／ time: off\n/)
   expect((await draft($, 'help')).text).toMatch(/\/draft keep off /)
 })
 
