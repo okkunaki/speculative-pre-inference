@@ -1,0 +1,479 @@
+[
+ {
+  "id": "H01",
+  "file": "hooks/timing.ts",
+  "what": "同じ内容も積む",
+  "edits": [
+   [
+    "next.text === (last?.text ?? '')",
+    "false"
+   ]
+  ]
+ },
+ {
+  "id": "H02",
+  "file": "hooks/timing.ts",
+  "what": "空にした後も打ち始めを引き継ぐ",
+  "edits": [
+   [
+    "last?.text === '' ? [next] : ",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "H03",
+  "file": "hooks/timing.ts",
+  "what": "末尾の空を無視しない",
+  "edits": [
+   [
+    "log.at(-1)?.text === '' ? log.slice(0, -1) : log",
+    "log"
+   ]
+  ]
+ },
+ {
+  "id": "H04",
+  "file": "hooks/timing.ts",
+  "what": "最終形を最初の内容にする",
+  "edits": [
+   [
+    "const final = last.text",
+    "const final = first.text"
+   ]
+  ]
+ },
+ {
+  "id": "H05",
+  "file": "hooks/timing.ts",
+  "what": "最初に達した時刻から数える",
+  "edits": [
+   [
+    "typed[broken + 1]?.at ?? sentAt",
+    "typed.find(c => kept(c.text) * 100 >= percent * final.length)?.at ?? sentAt"
+   ]
+  ]
+ },
+ {
+  "id": "H06",
+  "file": "hooks/timing.ts",
+  "what": "ちょうどの割合を含めない",
+  "edits": [
+   [
+    "kept(c.text) * 100 < percent",
+    "kept(c.text) * 100 <= percent"
+   ]
+  ]
+ },
+ {
+  "id": "H07",
+  "file": "hooks/timing.ts",
+  "what": "lead50 の割合を 40 にする",
+  "edits": [
+   [
+    "lead(50, byHead)",
+    "lead(40, byHead)"
+   ]
+  ]
+ },
+ {
+  "id": "H08",
+  "file": "hooks/timing.ts",
+  "what": "lead90 の割合を 80 にする",
+  "edits": [
+   [
+    "lead90Ms: lead(90, byHead)",
+    "lead90Ms: lead(80, byHead)"
+   ]
+  ]
+ },
+ {
+  "id": "H09",
+  "file": "hooks/timing.ts",
+  "what": "lead100 の割合を 90 にする",
+  "edits": [
+   [
+    "lead(100, byHead)",
+    "lead(90, byHead)"
+   ]
+  ]
+ },
+ {
+  "id": "H10",
+  "file": "hooks/timing.ts",
+  "what": "loose90 を先頭一致にする",
+  "edits": [
+   [
+    "lead(90, byEnds)",
+    "lead(90, byHead)"
+   ]
+  ]
+ },
+ {
+  "id": "H11",
+  "file": "hooks/timing.ts",
+  "what": "末尾の一致が先頭と重なる",
+  "edits": [
+   [
+    "Math.min(a.length, b.length) - head",
+    "Math.min(a.length, b.length)"
+   ]
+  ]
+ },
+ {
+  "id": "H12",
+  "file": "hooks/timing.ts",
+  "what": "idleMs を打ち始めから数える",
+  "edits": [
+   [
+    "idleMs: sentAt - last.at",
+    "idleMs: sentAt - first.at"
+   ]
+  ]
+ },
+ {
+  "id": "H13",
+  "file": "hooks/timing.ts",
+  "what": "totalMs を最後の変化から数える",
+  "edits": [
+   [
+    "totalMs: sentAt - first.at",
+    "totalMs: sentAt - last.at"
+   ]
+  ]
+ },
+ {
+  "id": "H14",
+  "file": "hooks/timing.ts",
+  "what": "maxInsert を最後の増分にする",
+  "edits": [
+   [
+    "Math.max(max, c.text.length - (typed[i - 1]?.text.length ?? 0))",
+    "c.text.length - (typed[i - 1]?.text.length ?? 0)"
+   ]
+  ]
+ },
+ {
+  "id": "H15",
+  "file": "hooks/timing.ts",
+  "what": "打ち始めの増分を数えない",
+  "edits": [
+   [
+    "(typed[i - 1]?.text.length ?? 0)",
+    "(typed[i - 1]?.text.length ?? c.text.length)"
+   ]
+  ]
+ },
+ {
+  "id": "R01",
+  "file": "hooks/register.tsx",
+  "what": "初期値を on にする",
+  "edits": [
+   [
+    "(await $.store.get(TIME)) === true",
+    "(await $.store.get(TIME)) !== false"
+   ]
+  ]
+ },
+ {
+  "id": "R02",
+  "file": "hooks/register.tsx",
+  "what": "設定を保存しない",
+  "edits": [
+   [
+    "await $.store.set(TIME, arg === 'time on')\n",
+    "\n"
+   ]
+  ]
+ },
+ {
+  "id": "R03",
+  "file": "hooks/register.tsx",
+  "what": "off でも変化を集める",
+  "edits": [
+   [
+    "if (await isTimeOn($)) {\n    s.typed",
+    "if (true) {\n    s.typed"
+   ]
+  ]
+ },
+ {
+  "id": "R04",
+  "file": "hooks/register.tsx",
+  "what": "off でも書く",
+  "edits": [
+   [
+    "isCommandLine(sent.text) || !(await isTimeOn($))",
+    "isCommandLine(sent.text)"
+   ]
+  ]
+ },
+ {
+  "id": "R05",
+  "file": "hooks/register.tsx",
+  "what": "切り替えで入力を捨てない",
+  "edits": [
+   [
+    "arg === 'time on')\n      s.typed = []",
+    "arg === 'time on')"
+   ]
+  ]
+ },
+ {
+  "id": "R06",
+  "file": "hooks/register.tsx",
+  "what": "送信で入力を捨てない",
+  "edits": [
+   [
+    "const typed = s.typed\n  s.typed = []",
+    "const typed = s.typed"
+   ]
+  ]
+ },
+ {
+  "id": "R07",
+  "file": "hooks/register.tsx",
+  "what": "通知の送信でも記録する",
+  "edits": [
+   [
+    "if (e.origin.kind === 'composer') {\n      await record",
+    "if (true) {\n      await record"
+   ]
+  ]
+ },
+ {
+  "id": "R08",
+  "file": "hooks/register.tsx",
+  "what": "コマンドを除かない",
+  "edits": [
+   [
+    "sent.command || isCommandLine",
+    "isCommandLine"
+   ]
+  ]
+ },
+ {
+  "id": "R09",
+  "file": "hooks/register.tsx",
+  "what": "! の行を除かない",
+  "edits": [
+   [
+    " || t.startsWith('!')",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "R10",
+  "file": "hooks/register.tsx",
+  "what": "/ の行を除かない",
+  "edits": [
+   [
+    "t.startsWith('/') || ",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "R11",
+  "file": "hooks/register.tsx",
+  "what": "draft を常に false にする",
+  "edits": [
+   [
+    "draft: await read($, isEnabled),",
+    "draft: false,"
+   ]
+  ]
+ },
+ {
+  "id": "R12",
+  "file": "hooks/register.tsx",
+  "what": "during を常に false にする",
+  "edits": [
+   [
+    "during: sent.turnId !== undefined",
+    "during: false"
+   ]
+  ]
+ },
+ {
+  "id": "R13",
+  "file": "hooks/register.tsx",
+  "what": "sentChars を最終形の長さにする",
+  "edits": [
+   [
+    "sentChars: sent.text.length,\n    ...timing,",
+    "...timing,\n    sentChars: timing.chars,"
+   ]
+  ]
+ },
+ {
+  "id": "R14",
+  "file": "hooks/register.tsx",
+  "what": "書き込みを待つ",
+  "edits": [
+   [
+    "void $.fs\n",
+    "await $.fs\n"
+   ]
+  ]
+ },
+ {
+  "id": "R15",
+  "file": "hooks/register.tsx",
+  "what": "記録を確認の後にする",
+  "edits": [
+   [
+    "    if (e.origin.kind === 'composer') {\n      await record($, s, e).catch(() => {})\n    }\n",
+    ""
+   ],
+   [
+    "        if (draft && (await takesDraft($))) {",
+    "        const took = draft && (await takesDraft($))\n        await record($, s, e).catch(() => {})\n        if (draft && took) {"
+   ]
+  ]
+ },
+ {
+  "id": "R16",
+  "file": "hooks/register.tsx",
+  "what": "編集以外の変化を集めない",
+  "edits": [
+   [
+    "await note($, s, e.text).catch(() => {})",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "R17",
+  "file": "hooks/register.tsx",
+  "what": "編集前の内容を集める",
+  "edits": [
+   [
+    "await note($, s, box.text)",
+    "await note($, s, e.text)"
+   ]
+  ]
+ },
+ {
+  "id": "R18",
+  "file": "hooks/register.tsx",
+  "what": "書き込みの失敗を捨てない",
+  "edits": [
+   [
+    "JSON.stringify(row))\n    .catch(() => {})",
+    "JSON.stringify(row))"
+   ]
+  ]
+ },
+ {
+  "id": "R19",
+  "file": "hooks/register.tsx",
+  "what": "記録の失敗を捨てない",
+  "edits": [
+   [
+    "await record($, s, e).catch(() => {})",
+    "await record($, s, e)"
+   ]
+  ]
+ },
+ {
+  "id": "R20",
+  "file": "hooks/register.tsx",
+  "what": "収集の失敗を捨てない",
+  "edits": [
+   [
+    "await note($, s, box.text).catch(() => {})",
+    "await note($, s, box.text)"
+   ]
+  ]
+ },
+ {
+  "id": "R21",
+  "file": "hooks/register.tsx",
+  "what": "保存先を変える",
+  "edits": [
+   [
+    "/.claude/draft-preview/timing/",
+    "/.claude/draft-preview/"
+   ]
+  ]
+ },
+ {
+  "id": "R22",
+  "file": "hooks/register.tsx",
+  "what": "本文も書く",
+  "edits": [
+   [
+    "sentChars: sent.text.length,",
+    "sentChars: sent.text.length,\n    text: sent.text,"
+   ]
+  ]
+ },
+ {
+  "id": "R23",
+  "file": "hooks/register.tsx",
+  "what": "HOME がなくても書く",
+  "edits": [
+   [
+    "!timing || !home",
+    "!timing"
+   ]
+  ]
+ },
+ {
+  "id": "R24",
+  "file": "hooks/register.tsx",
+  "what": "ファイル名を時刻だけにする",
+  "edits": [
+   [
+    "`${at}-${Math.random().toString(36).slice(2, 8)}.json`",
+    "`${at}.json`"
+   ]
+  ]
+ },
+ {
+  "id": "R25",
+  "file": "hooks/register.tsx",
+  "what": "下書きが on のときだけ集める",
+  "edits": [
+   [
+    "await note($, s, box.text).catch(() => {})\n    if (await read($, isEnabled)) {",
+    "if (await read($, isEnabled)) {\n      await note($, s, box.text).catch(() => {})"
+   ]
+  ]
+ },
+ {
+  "id": "R26",
+  "file": "hooks/register.tsx",
+  "what": "切り替えの応答に time を出さない",
+  "edits": [
+   [
+    "${keep}\\n${time}`",
+    "${keep}`"
+   ]
+  ]
+ },
+ {
+  "id": "R27",
+  "file": "hooks/register.tsx",
+  "what": "状態の行に time を出さない",
+  "edits": [
+   [
+    " ／ ${timed}",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "R28",
+  "file": "hooks/register.tsx",
+  "what": "コマンドの一覧に time を出さない",
+  "edits": [
+   [
+    "  '/draft time on   送信ごとに入力の時間を記録する',\n",
+    ""
+   ]
+  ]
+ }
+]

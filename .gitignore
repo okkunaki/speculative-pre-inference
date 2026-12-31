@@ -7,3 +7,4 @@ __pycache__/
 .DS_Store
 *.gguf
 recordings/
+node_modules/

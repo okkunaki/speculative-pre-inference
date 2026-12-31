@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "mutate": "node scripts/mutate_mod.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
