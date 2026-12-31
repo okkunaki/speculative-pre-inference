@@ -151,11 +151,11 @@ const note = async ($: EngineInterface, s: Draft, text: string) => {
 const record = async (
   $: EngineInterface,
   s: Draft,
-  sent: { text: string; command?: unknown; turnId?: string },
+  sent: { text: string; turnId?: string },
 ) => {
   const typed = s.typed
   s.typed = []
-  if (sent.command || isCommandLine(sent.text) || !(await isTimeOn($))) {
+  if (isCommandLine(sent.text) || !(await isTimeOn($))) {
     return
   }
   const at = await $.clock.now()

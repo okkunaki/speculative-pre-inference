@@ -242,17 +242,6 @@
   ]
  },
  {
-  "id": "R08",
-  "file": "hooks/register.tsx",
-  "what": "コマンドを除かない",
-  "edits": [
-   [
-    "sent.command || isCommandLine",
-    "isCommandLine"
-   ]
-  ]
- },
- {
   "id": "R09",
   "file": "hooks/register.tsx",
   "what": "! の行を除かない",
