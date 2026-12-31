@@ -78,7 +78,7 @@
 
 ### 1. 入力の時間を集める
 
-[設計 10](design/10-input-timing.md) は実装して `main` に取り込んだ。`/draft time on` で記録を始め（初期値は off）、下書きが off の送信を 50 回以上集めて、先行実行を試作するかを決める。記録は `~/.claude/draft-preview/timing/`。
+[設計 10](design/10-input-timing.md) は実装して `main` に取り込んだ。`/draft time on` で記録を始め（初期値は off）、下書きが off の送信を 50 回以上集めて、先行実行を試作するかを決める。記録は `~/.claude/draft-preview/timing/`。2026-12-31 の 14:37 と 14:38 の 2 件は動作確認なので、集計から除く。
 
 先行実行の試作で最初に確かめるのは、mod から非対話の Claude を走らせられるか（未確認）。
 

@@ -87,4 +87,4 @@ node scripts/mutate_mod.mjs mods/draft-preview --base 7b27e68 --all hooks/timing
 | 応答の実行中の送信 | `during` が `true`。時間は Enter を押した時点まで |
 | `/draft time off` の後の送信 | 記録されない |
 
-日本語入力の変換中の扱いと、送信の体感は未確認。
+日本語入力は、利用者がターミナルで打って確認した。確定した単位で届き、変換中の文字は届かない。送信の体感は未確認。
