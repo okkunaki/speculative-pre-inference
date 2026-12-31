@@ -56,6 +56,11 @@ test('M11 short drafts and commands are not drafted', async ($, on) => {
   }
 
   expect(calls.length).toBe(0)
+
+  await edit($, '', '十文字ちょうどの下書き'.slice(0, 10))
+  await clock.advance(2000)
+
+  expect(calls.length).toBe(1)
 })
 
 test('M12 nothing is sent while off', async ($, on) => {

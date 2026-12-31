@@ -18,9 +18,23 @@ export const BAND = {
 } as const
 
 // Stands in for the engine: nothing else sits beneath the mod in a test.
-export const engine = (on: On, stored: Record<string, unknown> = {}) => {
+// `read` may answer a `store.get` in the store's place, or make it fail.
+export const engine = (
+  on: On,
+  stored: Record<string, unknown> = {},
+  read?: (key: string) => { value: unknown } | undefined,
+) => {
   const clock = mock.clock(on)
-  mock.store(on, stored)
+  if (read) {
+    const kept = { ...stored }
+    on('store.get', (_, e) => read(e.key) ?? { value: kept[e.key] })
+    on('store.set', (_, e) => {
+      kept[e.key] = e.value
+      return { value: undefined }
+    })
+  } else {
+    mock.store(on, stored)
+  }
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.step', async function* (_, e) {
     return {

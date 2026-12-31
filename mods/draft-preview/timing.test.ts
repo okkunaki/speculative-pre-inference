@@ -38,6 +38,7 @@ test('N03 each lead runs from when its share was reached', () => {
 test('N04 exactly ninety percent counts, less does not', () => {
   expect(measure(typed([0, 'abcdefghi'], [500, 'abcdefghij']), 1000)?.lead90Ms).toBe(1000)
   expect(measure(typed([0, 'abcdefgh'], [500, 'abcdefghi']), 1000)?.lead90Ms).toBe(500)
+  expect(measure(typed([0, 'abcd'], [500, 'abcdefghij']), 1000)?.lead50Ms).toBe(500)
 })
 
 test('N05 a share lost by deleting counts from when it came back', () => {
@@ -63,6 +64,8 @@ test('N07 head and tail that overlap are not counted twice', () => {
   const got = measure(typed([0, 'aaaaa'], [4000, 'aaaaaaaaaa']), 5000)
 
   expect(got?.loose90Ms).toBe(1000)
+  // Eight of ten, and no ninth from the overlap.
+  expect(measure(typed([0, 'aaaaaaaa'], [4000, 'aaaaaaaaaa']), 5000)?.loose90Ms).toBe(1000)
 })
 
 test('N08 the same text again leaves the idle time alone', () => {

@@ -15,6 +15,7 @@ import {
 } from './kit'
 
 const A = 'この関数の不具合を直してください'
+const B = 'テストを追加してもらえますか'
 const HEAD = A.slice(0, 8)
 const DIR = /^\/home\/me\/\.claude\/draft-preview\/timing\//
 
@@ -303,4 +304,71 @@ test('N34 a change that is not an edit counts as one', async ($, on) => {
 
   expect(records(written)[0]?.idleMs).toBe(1000)
   expect(records(written)[0]?.maxInsert).toBe(A.length - HEAD.length)
+})
+
+test('N35 a failure to record at send leaves the preview at work', async ($, on) => {
+  const clock = engine(on)
+  const calls = model(on, clock)
+  on('env.get', () => {
+    throw new Error('no environment')
+  })
+  await recording($)
+  await draft($, 'on')
+  await edit($, '', A)
+
+  await submit($, A)
+  await clock.settle()
+
+  // Made at the send, without waiting for a pause in typing.
+  expect(calls.length).toBe(1)
+})
+
+test('N36 nothing is written without a home directory', async ($, on) => {
+  const clock = engine(on)
+  mock.env(on, {})
+  const written: string[] = []
+  on('fs.write', (_, e) => {
+    written.push(e.path)
+    return { value: undefined }
+  })
+  await recording($)
+
+  await compose($, clock)
+  await clock.settle()
+
+  expect(written).toEqual([])
+})
+
+test('N37 a failure to collect leaves the preview at work', async ($, on) => {
+  let isBroken = false
+  const clock = engine(on, {}, key => {
+    if (isBroken && key === 'time') {
+      throw new Error('store unreadable')
+    }
+  })
+  const calls = model(on, clock)
+  await start($)
+  await draft($, 'on')
+  isBroken = true
+
+  await edit($, '', A)
+  await clock.advance(1000)
+  await $.prompt.change({ text: B, cursor: B.length, origin: { kind: 'history' } })
+  await clock.advance(1000)
+
+  expect(calls.length).toBe(2)
+})
+
+test('N38 turned off from another session, it writes no more', async ($, on) => {
+  let isOff = false
+  const clock = engine(on, { time: true }, () => (isOff ? { value: false } : undefined))
+  const written = disk(on)
+  await start($)
+  await edit($, '', A)
+  isOff = true
+
+  await submit($, A)
+  await clock.settle()
+
+  expect(written.length).toBe(0)
 })
