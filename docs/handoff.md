@@ -30,7 +30,7 @@
 | `/draft keep on` で、下書きを回答に選べるようにする | `694ab65` |
 | 引数なしの `/draft` でコマンドの一覧を出す | `50147df` |
 
-テストは `claude plugin test mods/draft-preview` で 61 件成功する（2.1.358、12/30）。
+テストは `claude plugin test mods/draft-preview` で 91 件成功する（2.1.358、12/31）。
 
 ## 12/29〜30 にしたこと
 
@@ -76,13 +76,17 @@
 
 ## 次にすること
 
-### 1. 入力の時間の記録を実装する
+### 1. 入力の時間を集める
 
-[設計 10](design/10-input-timing.md) を、指示があってから TDD で実装する。実装の後、50 回以上の送信を集めて、先行実行を試作するかを決める。判定には、下書きが off の送信だけを使う。
+[設計 10](design/10-input-timing.md) は実装して `main` に取り込んだ。`/draft time on` で記録を始め（初期値は off）、下書きが off の送信を 50 回以上集めて、先行実行を試作するかを決める。記録は `~/.claude/draft-preview/timing/`。
 
 先行実行の試作で最初に確かめるのは、mod から非対話の Claude を走らせられるか（未確認）。
 
-### 2. 下書きを使った感想を集める
+### 2. ミューテーションテストを工程に入れるか決める
+
+[調査 7](experiments/07-mutation-testing.md) で試した。入れる場合は、[開発プロセス](development-process.md)と `CLAUDE.md` に書く。道具を動かすには `npm install` が必要。Python 側（mutmut）は未導入。
+
+### 3. 下書きを使った感想を集める
 
 下書きを 3 行に短くするかは、その後に決める。
 
