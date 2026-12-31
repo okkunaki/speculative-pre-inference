@@ -4,6 +4,8 @@ import type { EngineInterface, Register, Timer } from 'claude-code'
 import type { Shown, Status } from '../types'
 import { excerpt } from './excerpt'
 import { visible } from './stream'
+import { measure, track } from './timing'
+import type { Change } from './timing'
 
 const PAUSE_MS = 1000
 const CLEAR_MS = 300
@@ -12,6 +14,7 @@ const MAX_PER_PROMPT = 20
 const MAX_LINES = 8
 const MODEL = 'haiku'
 const KEEP = 'keep'
+const TIME = 'time'
 const USE_DRAFT = '下書きを回答にする'
 const ASK_MODEL = '本物の回答を作る'
 const NOTE = '（Haiku の下書き。直近の会話だけを参照し、ツールでは確認していません）'
@@ -27,6 +30,8 @@ const USAGE = [
   '/draft off       下書きを止める',
   '/draft keep on   送信時に、下書きを回答にするか選べるようにする',
   '/draft keep off  Enter では常に本物の回答を作る',
+  '/draft time on   送信ごとに入力の時間を記録する',
+  '/draft time off  記録を止める',
 ].join('\n')
 
 const LABELS: Record<Status, string> = {
@@ -61,11 +66,15 @@ const ask = (draft: string, past: string) =>
     '</draft>',
   ].join('\n')
 
-const isDraftable = (text: string) => {
+// A slash command or a shell line, which is not a prompt.
+const isCommandLine = (text: string) => {
   const t = text.trim()
 
-  return t.length >= MIN_CHARS && !t.startsWith('/') && !t.startsWith('!')
+  return t.startsWith('/') || t.startsWith('!')
 }
+
+const isDraftable = (text: string) =>
+  text.trim().length >= MIN_CHARS && !isCommandLine(text)
 
 type Draft = {
   latest: string
@@ -79,6 +88,8 @@ type Draft = {
   isKept: boolean
   // The draft chosen as the answer, waiting for its turn.
   chosen: { sent: string; answer: string; turnId?: string } | undefined
+  // What the box has held since the last submit, while the times are recorded.
+  typed: Change[]
 }
 
 const cancelTimer = (s: Draft) => {
@@ -127,6 +138,45 @@ const leave = async ($: EngineInterface, s: Draft) => {
 }
 
 const isKeepOn = async ($: EngineInterface) => (await $.store.get(KEEP)) === true
+
+const isTimeOn = async ($: EngineInterface) => (await $.store.get(TIME)) === true
+
+const note = async ($: EngineInterface, s: Draft, text: string) => {
+  if (await isTimeOn($)) {
+    s.typed = track(s.typed, { at: await $.clock.now(), text })
+  }
+}
+
+// Writes down how long the prompt being sent took to type, and none of its text.
+const record = async (
+  $: EngineInterface,
+  s: Draft,
+  sent: { text: string; command?: unknown; turnId?: string },
+) => {
+  const typed = s.typed
+  s.typed = []
+  if (sent.command || isCommandLine(sent.text) || !(await isTimeOn($))) {
+    return
+  }
+  const at = await $.clock.now()
+  const timing = measure(typed, at)
+  const home = await $.env.get('HOME')
+  if (!timing || !home) {
+    return
+  }
+  const row = {
+    at,
+    sentChars: sent.text.length,
+    ...timing,
+    draft: await read($, isEnabled),
+    during: sent.turnId !== undefined,
+  }
+  const name = `${at}-${Math.random().toString(36).slice(2, 8)}.json`
+  // Not awaited: the send does not wait for the disk.
+  void $.fs
+    .write(`${home}/.claude/draft-preview/timing/${name}`, JSON.stringify(row))
+    .catch(() => {})
+}
 
 // Whether the person takes the draft on screen for the answer. A dialog that
 // is dismissed means no, so that what was typed is still sent.
@@ -249,12 +299,13 @@ export const register: Register = on => {
     isHeld: false,
     isKept: false,
     chosen: undefined,
+    typed: [],
   }
 
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'draft',
-      description: '入力中のプロンプトから回答の下書きを作る（on / off / keep on / keep off）',
+      description: '入力中のプロンプトから回答の下書きを作る（on / off / keep / time）',
     })
 
     return next(e)
@@ -272,12 +323,19 @@ export const register: Register = on => {
       await $.store.set(KEEP, arg === 'keep on')
     }
 
+    if (arg === 'time on' || arg === 'time off') {
+      await $.store.set(TIME, arg === 'time on')
+      s.typed = []
+    }
+
     // Anything that changes nothing asks what there is.
-    if (!['on', 'off', 'keep on', 'keep off'].includes(arg)) {
+    if (!['on', 'off', 'keep on', 'keep off', 'time on', 'time off'].includes(arg)) {
       const state = `下書き: ${(await read($, isEnabled)) ? 'on' : 'off'}`
       const kept = `keep: ${(await isKeepOn($)) ? 'on' : 'off'}`
 
-      return { text: `${state} ／ ${kept}\n\n${USAGE}` }
+      const timed = `time: ${(await isTimeOn($)) ? 'on' : 'off'}`
+
+      return { text: `${state} ／ ${kept} ／ ${timed}\n\n${USAGE}` }
     }
 
     const preview = (await read($, isEnabled))
@@ -287,11 +345,17 @@ export const register: Register = on => {
       ? 'keep は on です。送信時に、下書きを回答にするか選べます。'
       : 'keep は off です。Enter では常に本物の回答を作ります。'
 
-    return { text: `${preview}\n${keep}` }
+    const time = (await isTimeOn($))
+      ? 'time は on です。送信ごとに入力の時間を記録します。本文は保存しません。'
+      : 'time は off です。入力の時間は記録しません。'
+
+    return { text: `${preview}\n${keep}\n${time}` }
   })
 
   on('prompt.edit', async ($, e, next) => {
     const box = await next(e)
+    // A failure to record leaves the typing alone.
+    await note($, s, box.text).catch(() => {})
     if (await read($, isEnabled)) {
       if (box.text === '') {
         s.latest = ''
@@ -306,6 +370,7 @@ export const register: Register = on => {
   })
 
   on('prompt.change', async ($, e, next) => {
+    await note($, s, e.text).catch(() => {})
     if (await read($, isEnabled)) {
       if (e.origin.kind === 'clear' && e.text === '') {
         // A submit empties the box too, so wait to see whether one follows.
@@ -328,6 +393,10 @@ export const register: Register = on => {
 
   on('prompt.submit', async ($, e, next) => {
     s.chosen = undefined
+    // Before anything that may wait for the person, so the time is that of sending.
+    if (e.origin.kind === 'composer') {
+      await record($, s, e).catch(() => {})
+    }
     if (e.origin.kind === 'composer' && !e.command && (await read($, isEnabled))) {
       const sent = e.text.trim()
       const isShown = s.shownFor !== '' && s.shownFor.trim() === sent
